@@ -1,6 +1,10 @@
 package com.mealbooker.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,6 +20,7 @@ import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +37,7 @@ import com.mealbooker.app.ui.theme.BluePrimary
 
 private val KofiCoral = Color(0xFFFF5E5B)
 private val WebCyan = Color(0xFF38BDF8)
+private val ShareEmerald = Color(0xFF10B981)
 
 // =========================================================================
 // EDIT YOUR PERSONAL MESSAGE HERE LATER (EN / FR / AR)
@@ -62,7 +68,18 @@ fun SupportScreen(
     val colors = MaterialTheme.colorScheme
     BackHandler(onBack = onBack)
 
-    fun tr(en: String, fr: String, ar: String): String = when (langCode) {
+    val resolvedLang = when {
+        langCode.equals("ar", ignoreCase = true) -> "ar"
+        langCode.equals("fr", ignoreCase = true) -> "fr"
+        langCode.equals("en", ignoreCase = true) -> "en"
+        else -> when (java.util.Locale.getDefault().language.lowercase(java.util.Locale.US)) {
+            "ar" -> "ar"
+            "fr" -> "fr"
+            else -> "en"
+        }
+    }
+
+    fun tr(en: String, fr: String, ar: String): String = when (resolvedLang) {
         "ar" -> ar
         "fr" -> fr
         else -> en
@@ -74,10 +91,42 @@ fun SupportScreen(
         }
     }
 
-    val projectLang = when (langCode) {
-        "ar" -> "ar"
-        "fr" -> "fr"
-        else -> "en"
+    val projectLang = resolvedLang
+    val projectPageUrl = "https://kurei.kureiuser.workers.dev/project?id=mello&lang=$projectLang"
+    val directDownloadUrl = "https://github.com/Kurei1/Mello/releases/latest"
+
+    fun shareAppWithFriends() {
+        val shareText = when (resolvedLang) {
+            "ar" -> "جرّب تطبيق Mello — مساعد مجاني يحجز وجبات الإطعام الجامعي في PROGRES تلقائياً باش ما تزيدش تنسى بعد منتصف الليل!\n\n" +
+                "⬇ التحميل المباشر:\n$directDownloadUrl\n\n" +
+                "🌐 صفحة المشروع والتقييمات:\n$projectPageUrl"
+            "fr" -> "Essaie Mello — une appli gratuite qui réserve automatiquement tes repas universitaires sur PROGRES pour ne plus jamais oublier après minuit !\n\n" +
+                "⬇ Téléchargement direct :\n$directDownloadUrl\n\n" +
+                "🌐 Page du projet & avis :\n$projectPageUrl"
+            else -> "Check out Mello — a free app that automatically books your PROGRES university meals so you never forget after 12 AM again!\n\n" +
+                "⬇ Direct Download:\n$directDownloadUrl\n\n" +
+                "🌐 Project Page & Reviews:\n$projectPageUrl"
+        }
+
+        runCatching {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Mello", shareText))
+            Toast.makeText(
+                ctx,
+                tr("Share message copied!", "Message de partage copié !", "تم نسخ رسالة المشاركة!"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        runCatching {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Mello — PROGRES Meal Booking Assistant")
+                putExtra(Intent.EXTRA_TEXT, shareText)
+            }
+            val chooserTitle = tr("Share Mello", "Partager Mello", "مشاركة Mello")
+            ctx.startActivity(Intent.createChooser(sendIntent, chooserTitle))
+        }
     }
 
     Column(
@@ -261,7 +310,52 @@ fun SupportScreen(
                 }
             }
 
-            // 3. Write a Review shortcut (goes straight to Feedback -> Review)
+            // 3. Share the App with Friends Card
+            Surface(
+                onClick = { shareAppWithFriends() },
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, ShareEmerald.copy(alpha = 0.40f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ShareEmerald.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Share, null, tint = ShareEmerald, modifier = Modifier.size(22.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            tr("Share with Friends", "Partager avec vos amis", "شارك التطبيق مع أصدقائك"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            tr(
+                                "Copy & share Mello's download link and project page with other students",
+                                "Copiez et partagez le lien de téléchargement et la page du projet",
+                                "انسخ وشارك رابط التحميل المباشر وصفحة المشروع مع زملائك"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.Share, null, tint = ShareEmerald, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            // 4. Write a Review shortcut (goes straight to Feedback -> Review)
             Surface(
                 onClick = onOpenReview,
                 shape = RoundedCornerShape(20.dp),
