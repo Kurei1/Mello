@@ -350,6 +350,46 @@ object ServerChecker {
         }
     }
 
+    private suspend fun uploadLogBytes(
+        context: Context,
+        ticketId: String,
+        fileName: String,
+        bytes: ByteArray
+    ): Result<Triple<String, String, Long>> = withContext(Dispatchers.IO) {
+        try {
+            val supaUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+            val supaKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+            if (supaUrl.isBlank() || supaKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("Supabase storage is not configured."))
+            }
+            val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val objectPath = "$APP_ID/$ticketId/${UUID.randomUUID().toString().take(8)}_$safeName"
+            val bearer = ensureSupabaseBearer(context)
+            val uploadUrl = "$supaUrl/storage/v1/object/$BUCKET_NAME/$objectPath"
+            val conn = (URL(uploadUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 20000
+                doOutput = true
+                setRequestProperty("apikey", supaKey)
+                setRequestProperty("Authorization", "Bearer $bearer")
+                setRequestProperty("Content-Type", "text/plain; charset=utf-8")
+                setRequestProperty("x-upsert", "true")
+            }
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code !in 200..299) {
+                return@withContext Result.failure(IllegalStateException("Log upload failed ($code)"))
+            }
+            val encodedPath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+            val publicUrl = "$supaUrl/storage/v1/object/public/$BUCKET_NAME/$encodedPath"
+            Result.success(Triple(publicUrl, safeName, bytes.size.toLong()))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /**
      * Multi-backend createTicket:
      * 1. Tries Supabase Postgres FIRST (primary).
@@ -361,7 +401,8 @@ object ServerChecker {
         category: TicketCategory,
         messageText: String,
         attachmentUri: Uri? = null,
-        subject: String = ""
+        subject: String = "",
+        includeLogs: Boolean = false
     ): Result<FeedbackTicket> = withContext(Dispatchers.IO) {
         val cleanSubject = subject.trim().take(120)
         val ticketId = "ML-" + UUID.randomUUID().toString().replace("-", "").take(6).uppercase()
@@ -378,6 +419,24 @@ object ServerChecker {
             attUrl = u
             attName = n
             attSize = s
+        }
+
+        var extraLogAttachment: Triple<String, String, Long>? = null
+        if (includeLogs && category != TicketCategory.REVIEW) {
+            runCatching {
+                val (logName, logBytes) = com.mealbooker.app.data.log.MelloLogger.buildFeedbackLogPayload(context)
+                val logUp = uploadLogBytes(context, ticketId, logName, logBytes)
+                if (logUp.isSuccess) {
+                    val triple = logUp.getOrThrow()
+                    if (attUrl == null) {
+                        attUrl = triple.first
+                        attName = triple.second
+                        attSize = triple.third
+                    } else {
+                        extraLogAttachment = triple
+                    }
+                }
+            }
         }
 
         val msg = FeedbackMessage(
@@ -409,8 +468,25 @@ object ServerChecker {
                     collection = collectionFor(category)
                 )
                 createTicketInSupabase(context, supaTicket, msg)
+                val initialMsgs = mutableListOf(msg)
+                extraLogAttachment?.let { (lUrl, lName, lSize) ->
+                    runCatching {
+                        val logMsg = FeedbackMessage(
+                            id = "msg_${UUID.randomUUID().toString().replace("-", "").take(10)}",
+                            ticketId = ticketId,
+                            sender = "user",
+                            body = "📋 Diagnostic logs attached",
+                            attachmentUrl = lUrl,
+                            attachmentName = lName,
+                            attachmentSize = lSize,
+                            createdAt = now + 500L
+                        )
+                        sendMessageInSupabase(context, supaTicket, logMsg)
+                        initialMsgs.add(logMsg)
+                    }
+                }
                 cacheTicketLocally(context, supaTicket)
-                saveCachedMessages(context, supaTicket.id, listOf(msg))
+                saveCachedMessages(context, supaTicket.id, initialMsgs)
                 return@withContext Result.success(supaTicket)
             } catch (_: Exception) {
                 markSupabaseDegraded()

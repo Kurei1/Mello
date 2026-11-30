@@ -689,6 +689,7 @@ private fun NewTicketView(
         }
 
         val isReview = category == TicketCategory.REVIEW
+        var includeLogs by remember(category) { mutableStateOf(category == TicketCategory.BUG) }
 
         // Auto-detected read-only Device Info (hidden for Reviews to keep the review form clean & focused)
         if (!isReview) {
@@ -704,6 +705,53 @@ private fun NewTicketView(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Include sanitized daily diagnostic logs checkbox
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (includeLogs) BluePrimary.copy(alpha = 0.08f) else colors.surface)
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            if (includeLogs) BlueAccent.copy(alpha = 0.45f) else colors.outline
+                        ),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .clickable { includeLogs = !includeLogs }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Checkbox(
+                    checked = includeLogs,
+                    onCheckedChange = { includeLogs = it },
+                    colors = CheckboxDefaults.colors(checkedColor = BluePrimary, checkmarkColor = Color.White)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when (lang) {
+                            "ar" -> "إرفاق سجل التشخيص (Logs)"
+                            "fr" -> "Inclure les journaux de diagnostic (Logs)"
+                            else -> "Include diagnostic logs"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp,
+                        color = colors.onSurface
+                    )
+                    Text(
+                        text = when (lang) {
+                            "ar" -> "يُرفق سجل الأخطاء اليومي المنقّى (بدون بيانات دخول أو كلمات مرور) للمساعدة في إصلاح المشاكل بسرعة"
+                            "fr" -> "Joint les journaux d'erreurs quotidiens nettoyés (sans identifiants ni mots de passe) pour corriger plus vite"
+                            else -> "Attaches sanitized daily logs (no login info or passwords) to help fix bugs faster"
+                        },
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         // Subject (or Display Name when category == REVIEW) with strict letter limit + live counter
@@ -888,7 +936,14 @@ private fun NewTicketView(
                     message.trim()
                 }
                 scope.launch {
-                    val res = ServerChecker.createTicket(context, category, finalMessage, attachmentUri, subject = subject)
+                    val res = ServerChecker.createTicket(
+                        context = context,
+                        category = category,
+                        messageText = finalMessage,
+                        attachmentUri = attachmentUri,
+                        subject = subject,
+                        includeLogs = !isReview && includeLogs
+                    )
                     isSubmitting = false
                     res.onSuccess { onCreated(it) }
                         .onFailure { err ->

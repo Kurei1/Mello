@@ -278,6 +278,7 @@ class ProgresAccessibilityService : AccessibilityService() {
 
         if (appRelaunchRecoveriesUsed >= MAX_APP_RELAUNCH_RECOVERIES) {
             Log.e(TAG, "Exhausted $MAX_APP_RELAUNCH_RECOVERIES PROGRES relaunch recoveries ($reason)")
+        com.mealbooker.app.data.log.MelloLogger.e("Progres", "Exhausted $MAX_APP_RELAUNCH_RECOVERIES PROGRES relaunch recoveries ($reason)")
             BookingPlanner.savePendingTodo(applicationContext, "progres_closed_repeatedly")
             BookingScheduler.scheduleRetryAfterGap(applicationContext)
             val msg = hudMsg(
@@ -382,6 +383,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             // Inactivity stall watchdog (replaces the old broken 90s total-session timeout!)
             if (lastProgressTime > 0L && now - lastProgressTime > INACTIVITY_STALL_TIMEOUT_MS) {
                 Log.w(TAG, "Session stalled for >95s in phase=$sessionPhase; attempting self-heal")
+        com.mealbooker.app.data.log.MelloLogger.w("Progres", "Session stalled for >95s in phase=$sessionPhase; attempting self-heal")
                 lastProgressTime = now
                 recoverAndResumeProgres("inactivity_stall")
                 handler.postDelayed(this, 500L)
@@ -883,6 +885,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             }
         } else {
             Log.e(TAG, "Restaurant list remained empty/no-data after $maxAttempts attempts")
+        com.mealbooker.app.data.log.MelloLogger.e("Progres", "Restaurant list remained empty/no-data after $maxAttempts attempts")
             closeOpenList { onResult(false) }
         }
     }
@@ -1045,6 +1048,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             processScreen(analysis)
         } catch (e: Exception) {
             Log.e(TAG, "Error in processScreen", e)
+        com.mealbooker.app.data.log.MelloLogger.e("Progres", "Error in processScreen", e)
         }
     }
 
