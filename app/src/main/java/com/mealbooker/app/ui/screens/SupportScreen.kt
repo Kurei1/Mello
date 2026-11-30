@@ -37,13 +37,19 @@ private val WebCyan = Color(0xFF38BDF8)
 // EDIT YOUR PERSONAL MESSAGE HERE LATER (EN / FR / AR)
 // =========================================================================
 private const val KUREI_NOTE_EN =
-    "Thanks for using Mello! (Personal note from Kurei coming soon...)"
+    "I built this app for one reason only: I always remembered that I didn't book my meal after it passed 12 AM, so I had to put an end to it. I wish I could have used API keys so the app could book without even needing to open your phone, but for that I'd need permission from the Ministry of Higher Education and Scientific Research — and I'm just too lazy to do that (maybe if they contact me, I will).\n\n" +
+        "Anyway, thanks for using this app! If you encounter any bug or have any wish, let me know and I'll see if I can add it to the app.\n\n" +
+        "Kurei was here. Adios!"
 
 private const val KUREI_NOTE_FR =
-    "Merci d'utiliser Mello ! (Mot personnel de Kurei à venir...)"
+    "J'ai créé cette application pour une seule raison : je me rappelais toujours que je n'avais pas réservé mon repas après minuit (00h00), alors il fallait que j'y mette fin. J'aurais aimé pouvoir utiliser des clés API pour que l'appli réserve même sans ouvrir le téléphone, mais pour ça il faudrait l'autorisation du Ministère de l'Enseignement Supérieur et de la Recherche Scientifique — et j'ai juste trop la flemme de faire ça (peut-être que s'ils me contactent, je le ferai).\n\n" +
+        "En tout cas, merci d'utiliser cette appli ! Si vous rencontrez un bug ou avez une idée, dites-le-moi et je verrai si je peux l'ajouter à l'application.\n\n" +
+        "Kurei était là. Adios !"
 
 private const val KUREI_NOTE_AR =
-    "شكراً لاستخدامك Mello! (رسالة شخصية من Kurei قريباً...)"
+    "صنعت هذا التطبيق لسبب واحد فقط: كنت دائماً أتذكر أنني لم أحجز وجبتي بعد أن تتجاوز الساعة 12 ليلاً، فقررت أن أضع حداً لهذا الأمر. كنت أتمنى لو أستطيع استخدام مفاتيح API ليحجز التطبيق تلقائياً دون الحاجة حتى لفتح الهاتف، لكن ذلك يتطلب إذناً من وزارة التعليم العالي والبحث العلمي — وأنا بصراحة كسول جداً لفعل ذلك (ربما إذا تواصلوا معي سأفعل).\n\n" +
+        "على كل حال، شكراً لاستخدامك هذا التطبيق! إذا واجهت أي خطأ أو كانت لديك أي فكرة أو أمنية، أخبرني بها وسأرى إن كان بإمكاني إضافتها للتطبيق.\n\n" +
+        "Kurei مرّ من هنا. Adios!"
 // =========================================================================
 
 @Composable
