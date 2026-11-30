@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -1883,63 +1885,303 @@ fun AccountScreen(
                     colors = colors
                 )
 
-                val aboutBody = when (currentLangCode) {
-                    "ar" -> "تطبيق ذكي لإدارة وحجز وجبات المطعم الجامعي عبر بوابة بروقرس تلقائياً.\n\n• يعمل محلياً بالكامل على جهازك.\n• يتم تشفير رقم التسجيل وكلمة المرور محلياً باستخدام Android Keystore.\n• يتحقق مباشرة من صفحة حجوزاتي لضمان تأكيد كل وجبة."
-                    "fr" -> "Assistant intelligent pour planifier et confirmer automatiquement vos repas universitaires sur PROGRES.\n\n• Fonctionne entièrement hors ligne sur votre appareil.\n• Vos identifiants sont chiffrés localement via Android Keystore.\n• Vérifie directement Mes réservations pour garantir chaque repas."
-                    else -> "Smart assistant for scheduling and confirming your university meal reservations on PROGRES.\n\n• Runs 100% locally on your device.\n• Registration ID & password are encrypted locally via Android Keystore.\n• Verifies directly against My Reservations after every run."
+                val aboutLang = when {
+                    currentLangCode.equals("ar", ignoreCase = true) -> "ar"
+                    currentLangCode.equals("fr", ignoreCase = true) -> "fr"
+                    currentLangCode.equals("en", ignoreCase = true) -> "en"
+                    else -> when (java.util.Locale.getDefault().language.lowercase(java.util.Locale.US)) {
+                        "ar" -> "ar"
+                        "fr" -> "fr"
+                        else -> "en"
+                    }
+                }
+                fun trAbout(en: String, fr: String, ar: String): String = when (aboutLang) {
+                    "ar" -> ar
+                    "fr" -> fr
+                    else -> en
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.surface)
-                        .border(BorderStroke(1.dp, colors.outline), RoundedCornerShape(14.dp))
-                        .padding(16.dp)
+                val installedVersion = remember(context) {
+                    com.mealbooker.app.data.update.MelloUpdateManager.getInstalledVersion(context)
+                }
+                val updateScope = rememberCoroutineScope()
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var logoReplayTick by remember { mutableIntStateOf(0) }
+
+                // 1. App Identity Hero with Tappable Animated Splash Logo
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, BlueAccent.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(BlueSubtle),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Restaurant, contentDescription = null, tint = BlueLight)
-                            }
-                            Column {
-                                Text(strings.appTitle, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = colors.onSurface)
-                                Text("v1.0.0", fontSize = 12.sp, color = BlueLight, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        HorizontalDivider(color = colors.outline, thickness = 1.dp)
-                        Text(aboutBody, fontSize = 13.sp, color = colors.onSurfaceVariant, lineHeight = 20.sp)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        val updateScope = rememberCoroutineScope()
-                        OutlinedButton(
-                            onClick = {
-                                updateScope.launch {
-                                    com.mealbooker.app.data.update.MelloUpdateManager.checkForUpdates(context, userInitiated = true)
-                                }
-                            },
-                            border = BorderStroke(1.dp, BlueAccent.copy(alpha = 0.5f)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF061136))
+                                .clickable { logoReplayTick++ },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = BlueLight, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                when (currentLangCode) {
-                                    "ar" -> "التحقق من التحديثات"
-                                    "fr" -> "Vérifier les mises à jour"
-                                    else -> "Check for Updates"
+                            androidx.compose.ui.viewinterop.AndroidView(
+                                factory = { ctx ->
+                                    android.widget.ImageView(ctx).apply {
+                                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                                        setImageResource(com.mealbooker.app.R.drawable.avd_mello_splash)
+                                        (drawable as? android.graphics.drawable.Animatable)?.start()
+                                    }
                                 },
-                                color = BlueLight,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                update = { iv ->
+                                    if (logoReplayTick > 0) {
+                                        iv.setImageResource(com.mealbooker.app.R.drawable.avd_mello_splash)
+                                        (iv.drawable as? android.graphics.drawable.Animatable)?.start()
+                                    }
+                                },
+                                modifier = Modifier.size(86.dp)
                             )
                         }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "Mello",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = trAbout(
+                                "PROGRES Assistant · v$installedVersion",
+                                "Assistant PROGRES · v$installedVersion",
+                                "مساعد PROGRES · الإصدار $installedVersion"
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BlueLight,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = trAbout(
+                                "Built by Kurei · kurei.mello.app",
+                                "Conçu par Kurei · kurei.mello.app",
+                                "تطوير Kurei · kurei.mello.app"
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = trAbout(
+                                "Smart open-source Android assistant for scheduling and automating university meal bookings on PROGRES — 100% local and encrypted on your device.",
+                                "Assistant Android open source pour planifier et automatiser vos réservations de repas universitaires sur PROGRES — 100 % local et chiffré sur votre appareil.",
+                                "مساعد أندرويد مفتوح المصدر لجدولة وأتمتة حجوزات وجبات الإطعام الجامعي على PROGRES — محلي ومشفّر بالكامل على جهازك."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+                    }
+                }
+
+                // 2. Check for Updates
+                Surface(
+                    onClick = {
+                        if (checkingUpdate) return@Surface
+                        checkingUpdate = true
+                        updateScope.launch {
+                            try {
+                                com.mealbooker.app.data.update.MelloUpdateManager.checkForUpdates(context, userInitiated = true)
+                            } finally {
+                                checkingUpdate = false
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = BlueLight)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (checkingUpdate) {
+                                    trAbout("Checking...", "Vérification...", "جاري التحقق...")
+                                } else {
+                                    trAbout("Check for Updates", "Vérifier les mises à jour", "التحقق من التحديثات")
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = trAbout(
+                                    "Current version: v$installedVersion",
+                                    "Version actuelle : v$installedVersion",
+                                    "الإصدار الحالي: v$installedVersion"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        if (checkingUpdate) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = BlueLight, modifier = Modifier.size(20.dp))
+                        } else {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = colors.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                // 3. GitHub Source Code
+                Surface(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Kurei1/Mello"))
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(Icons.Default.Code, contentDescription = null, tint = BlueLight)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = trAbout("GitHub Source Code", "Code source GitHub", "الكود المصدري على GitHub"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = "github.com/Kurei1/Mello",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BlueLight
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // 4. Privacy First
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF34D399))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = trAbout("Privacy First", "Confidentialité avant tout", "الخصوصية أولاً"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = trAbout(
+                                    "No ads, no trackers. Your PROGRES login info is encrypted locally via Android Keystore and never leaves your device.",
+                                    "Sans publicité, sans traqueurs. Vos identifiants PROGRES sont chiffrés localement via Android Keystore et ne quittent jamais votre appareil.",
+                                    "بدون إعلانات أو تتبع. بيانات دخولك لـ PROGRES مشفّرة محلياً عبر Android Keystore ولا تغادر جهازك أبداً."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+
+                // 5. License & Open-Source Credits
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Gavel, contentDescription = null, tint = BlueLight, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = trAbout(
+                                    "License & Open-Source Credits",
+                                    "Licence et crédits Open Source",
+                                    "الترخيص وحقوق المصادر المفتوحة"
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                        }
+                        Text(
+                            text = trAbout(
+                                "Licensed under the GNU General Public License v3.0 (GPL-3.0).",
+                                "Sous licence GNU General Public License v3.0 (GPL-3.0).",
+                                "مرخّص بموجب رخصة جنو العمومية الإصدار 3.0 (GPL-3.0)."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+                        HorizontalDivider(color = colors.outline.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = trAbout(
+                                "• AndroidX, Jetpack Compose & Material 3 — Apache 2.0\n" +
+                                    "• Room Database & WorkManager — Apache 2.0\n" +
+                                    "• AndroidX Security Crypto & Biometric — Apache 2.0\n" +
+                                    "• Kotlin Coroutines — Apache 2.0",
+                                "• AndroidX, Jetpack Compose et Material 3 — Apache 2.0\n" +
+                                    "• Room Database et WorkManager — Apache 2.0\n" +
+                                    "• AndroidX Security Crypto et Biometric — Apache 2.0\n" +
+                                    "• Kotlin Coroutines — Apache 2.0",
+                                "• AndroidX و Jetpack Compose و Material 3 — Apache 2.0\n" +
+                                    "• Room Database و WorkManager — Apache 2.0\n" +
+                                    "• AndroidX Security Crypto و Biometric — Apache 2.0\n" +
+                                    "• Kotlin Coroutines — Apache 2.0"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            lineHeight = 18.sp
+                        )
                     }
                 }
             }
