@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <queries>
+        <package android:name="app.progres.webetu" />
+    </queries>
+
+    <application
+        android:name=".MealBookerApp"
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher_mello"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher_mello"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MealBooker">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MealBooker"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.MealBooker"
+            android:turnScreenOn="true" />
+
+        <activity
+            android:name=".NotificationActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".service.ProgresAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true"
+            android:label="@string/accessibility_service_name">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <receiver
+            android:name=".service.BookingAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.mealbooker.app.ACTION_SCHEDULED_BOOKING" />
+                <action android:name="com.mealbooker.app.ACTION_RETRY_BEFORE_MIDNIGHT" />
+                <action android:name="com.mealbooker.app.ACTION_REMINDER_START" />
+                <action android:name="com.mealbooker.app.ACTION_REMINDER_REPEAT" />
+                <action android:name="com.mealbooker.app.ACTION_DAY_ALARM" />
+                <action android:name="com.mealbooker.app.ACTION_BOOK_NOW" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".service.MismatchActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.mealbooker.app.ACTION_RESTORE_OLD_RESTAURANT" />
+                <action android:name="com.mealbooker.app.ACTION_KEEP_NEW_RESTAURANT" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".service.CalibrationOverlayService"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+
+</manifest>

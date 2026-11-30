@@ -1,0 +1,219 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="1000"
+    android:viewportHeight="1000">
+
+    <group>
+        <!-- Rounded App Icon Clip -->
+        <clip-path
+            android:pathData="M225,0 L775,0 C922,0 1000,78 1000,225 L1000,775 C1000,922 922,1000 775,1000 L225,1000 C78,1000 0,922 0,775 L0,225 C0,78 78,0 225,0 Z" />
+
+        <!-- 1. Dark Navy Background -->
+        <path android:pathData="M0,0 H1000 V1000 H0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="500"
+                    android:centerY="480"
+                    android:gradientRadius="620"
+                    android:type="radial">
+                    <item android:color="#FF0B1D52" android:offset="0.0" />
+                    <item android:color="#FF061136" android:offset="0.48" />
+                    <item android:color="#FF02081E" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Ambient Glow Behind Bottom-Left Swoosh -->
+        <path android:pathData="M0,440 A240,240 0 1,0 480,440 A240,240 0 1,0 0,440 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="240"
+                    android:centerY="680"
+                    android:gradientRadius="240"
+                    android:type="radial">
+                    <item android:color="#381E6CFF" android:offset="0.0" />
+                    <item android:color="#0002081E" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 2. Orbital Swoosh (Top-Back Arc) -->
+        <path android:pathData="M424,327 C516,287 620,262 718,265 C626,274 524,300 434,339 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="716"
+                    android:endY="265"
+                    android:startX="425"
+                    android:startY="335"
+                    android:type="linear">
+                    <item android:color="#FF0B2466" android:offset="0.0" />
+                    <item android:color="#FF1A4EC2" android:offset="0.55" />
+                    <item android:color="#FF0D2C7A" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Orbital Swoosh (Right Arc) -->
+        <path android:pathData="M822,284 C912,296 955,342 932,422 C912,488 852,550 776,596 L772,568 C836,524 888,468 902,412 C918,348 884,308 822,284 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="780"
+                    android:endY="590"
+                    android:startX="910"
+                    android:startY="295"
+                    android:type="linear">
+                    <item android:color="#FF5CE2FF" android:offset="0.0" />
+                    <item android:color="#FF2D90FF" android:offset="0.45" />
+                    <item android:color="#FF103185" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 3. Stylized "M" — Right Arch & Leg -->
+        <path android:pathData="M488,434 L584,334 C618,298 648,285 678,285 C734,285 768,325 778,395 L806,618 C812,664 786,690 744,690 L618,690 C588,690 578,670 582,638 L604,492 C566,536 530,576 502,596 L468,520 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="710"
+                    android:endY="690"
+                    android:startX="660"
+                    android:startY="290"
+                    android:type="linear">
+                    <item android:color="#FFFFFFFF" android:offset="0.0" />
+                    <item android:color="#FFECFBFF" android:offset="0.46" />
+                    <item android:color="#FF9BEBFF" android:offset="0.78" />
+                    <item android:color="#FF60DCFF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Right Arch Inner Fold Shadow -->
+        <path android:pathData="M488,434 L584,334 C608,308 632,294 656,288 L620,468 C580,506 544,548 508,582 L468,520 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="625"
+                    android:endY="355"
+                    android:startX="500"
+                    android:startY="440"
+                    android:type="linear">
+                    <item android:color="#F2257EFF" android:offset="0.0" />
+                    <item android:color="#736AC4FF" android:offset="0.55" />
+                    <item android:color="#00FFFFFF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 4. Stylized "M" — Blue Shaded Inner Web -->
+        <path android:pathData="M352,426 L516,588 C482,620 434,648 372,666 L336,670 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="390"
+                    android:endY="665"
+                    android:startX="455"
+                    android:startY="500"
+                    android:type="linear">
+                    <item android:color="#FF1B68FA" android:offset="0.0" />
+                    <item android:color="#FF3AA7FF" android:offset="0.55" />
+                    <item android:color="#FF6BE0FF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 5. Stylized "M" — Left Pillar & Front Diagonal Fold -->
+        <path android:pathData="M248,690 C202,692 186,660 194,610 L226,386 C238,314 278,285 330,285 C374,285 402,306 434,342 L542,462 C566,488 584,498 602,494 L538,576 C516,600 496,604 476,582 L364,430 L372,666 C330,680 286,688 248,690 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="310"
+                    android:endY="690"
+                    android:startX="340"
+                    android:startY="295"
+                    android:type="linear">
+                    <item android:color="#FFFFFFFF" android:offset="0.0" />
+                    <item android:color="#FFF2FCFF" android:offset="0.52" />
+                    <item android:color="#FFADEFFF" android:offset="0.82" />
+                    <item android:color="#FF7AE5FF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Soft Blue Shading on Front Diagonal Tip -->
+        <path android:pathData="M364,430 L476,582 C496,604 516,600 538,576 L602,494 C584,498 566,488 542,462 L450,360 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="430"
+                    android:endY="450"
+                    android:startX="525"
+                    android:startY="590"
+                    android:type="linear">
+                    <item android:color="#B87DC4FF" android:offset="0.0" />
+                    <item android:color="#47BBE6FF" android:offset="0.55" />
+                    <item android:color="#00FFFFFF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 6. Negative-Space Fork Cutout -->
+        <path android:pathData="M270,456 C267,449 278,444 282,451 L310,522 C314,530 326,525 322,517 L295,446 C292,439 304,434 307,441 L334,512 C338,520 350,515 346,507 L320,435 C317,428 329,423 332,430 L359,501 C363,509 375,504 371,496 L346,424 C343,417 355,412 358,419 L394,496 C406,522 396,546 385,568 C380,578 384,606 398,668 L364,676 C362,616 356,586 346,574 C326,558 302,554 288,522 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="500"
+                    android:centerY="480"
+                    android:gradientRadius="620"
+                    android:type="radial">
+                    <item android:color="#FF0B1D52" android:offset="0.0" />
+                    <item android:color="#FF061136" android:offset="0.48" />
+                    <item android:color="#FF02081E" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 7. Negative-Space Spoon Cutout -->
+        <path android:pathData="M686,414 C726,414 740,458 724,504 C712,538 688,558 674,572 C662,588 648,634 644,696 L614,696 C622,634 634,588 634,568 C618,546 608,512 616,478 C626,436 654,414 686,414 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="500"
+                    android:centerY="480"
+                    android:gradientRadius="620"
+                    android:type="radial">
+                    <item android:color="#FF0B1D52" android:offset="0.0" />
+                    <item android:color="#FF061136" android:offset="0.48" />
+                    <item android:color="#FF02081E" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 8. Orbital Swoosh (Front Bottom-Left Arc) -->
+        <path android:pathData="M206,454 C122,516 68,602 86,684 C104,760 220,782 364,742 C446,719 522,684 584,648 C516,678 438,708 358,724 C232,748 134,724 118,664 C104,606 144,530 206,454 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="560"
+                    android:endY="540"
+                    android:startX="115"
+                    android:startY="710"
+                    android:type="linear">
+                    <item android:color="#FF5CE3FF" android:offset="0.0" />
+                    <item android:color="#FF298BFF" android:offset="0.30" />
+                    <item android:color="#FF1649BA" android:offset="0.68" />
+                    <item android:color="#FF0A205C" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 9. Top-Right 4-Pointed Sparkle -->
+        <path android:pathData="M782,190 C785,228 800,245 836,250 C800,255 785,272 782,310 C779,272 764,255 728,250 C764,245 779,228 782,190 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="782"
+                    android:endY="310"
+                    android:startX="782"
+                    android:startY="190"
+                    android:type="linear">
+                    <item android:color="#FFC8F8FF" android:offset="0.0" />
+                    <item android:color="#FF7EE8FF" android:offset="0.50" />
+                    <item android:color="#FF35B8FF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

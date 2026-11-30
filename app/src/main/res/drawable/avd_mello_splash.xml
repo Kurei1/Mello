@@ -1,0 +1,558 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:name="mello_splash"
+            android:width="180dp"
+            android:height="180dp"
+            android:viewportWidth="1000"
+            android:viewportHeight="1000">
+
+            <group
+                android:translateX="175"
+                android:translateY="175"
+                android:scaleX="0.65"
+                android:scaleY="0.65">
+
+                <!-- Ambient Glow Behind Bottom-Left Swoosh -->
+                <path android:pathData="M0,440 A240,240 0 1,0 480,440 A240,240 0 1,0 0,440 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:centerX="240"
+                            android:centerY="680"
+                            android:gradientRadius="240"
+                            android:type="radial">
+                            <item android:color="#381E6CFF" android:offset="0.0" />
+                            <item android:color="#0002081E" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- 2A. Orbital Swoosh (Top-Back Arc) — scales out right-to-left behind star -->
+                <group android:name="swoosh_top">
+                    <path
+                        android:name="swoosh_top_path"
+                        android:pathData="M718.0,265.0 C718.0,265.0 718.0,265.0 718.0,265.0 C718.0,265.0 718.0,265.0 718.0,265.0 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="716"
+                                android:endY="265"
+                                android:startX="425"
+                                android:startY="335"
+                                android:type="linear">
+                                <item android:color="#FF0B2466" android:offset="0.0" />
+                                <item android:color="#FF1A4EC2" android:offset="0.55" />
+                                <item android:color="#FF0D2C7A" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+                <!-- 2B. Orbital Swoosh (Right Arc) — scales out bottom-to-top behind star -->
+                <group android:name="swoosh_right">
+                    <path
+                        android:name="swoosh_right_path"
+                        android:pathData="M776.0,596.0 C776.0,596.0 776.0,596.0 776.0,596.0 C776.0,596.0 776.0,596.0 776.0,596.0 L772,568 C772.0,568.0 772.0,568.0 772.0,568.0 C772.0,568.0 772.0,568.0 772.0,568.0 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="780"
+                                android:endY="590"
+                                android:startX="910"
+                                android:startY="295"
+                                android:type="linear">
+                                <item android:color="#FF5CE2FF" android:offset="0.0" />
+                                <item android:color="#FF2D90FF" android:offset="0.45" />
+                                <item android:color="#FF103185" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+                <!-- 2C. Star layer when passing BEHIND the M -->
+                <group
+                    android:name="star_back"
+                    android:pivotX="782"
+                    android:pivotY="250"
+                    android:translateX="-64"
+                    android:translateY="15"
+                    android:scaleX="0.88"
+                    android:scaleY="0.88">
+                    <path android:pathData="M782,190 C785,228 800,245 836,250 C800,255 785,272 782,310 C779,272 764,255 728,250 C764,245 779,228 782,190 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="782"
+                                android:endY="310"
+                                android:startX="782"
+                                android:startY="190"
+                                android:type="linear">
+                                <item android:color="#FFC8F8FF" android:offset="0.0" />
+                                <item android:color="#FF7EE8FF" android:offset="0.50" />
+                                <item android:color="#FF35B8FF" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+                <!-- 3. Stylized "M" — Right Arch & Leg -->
+                <path android:pathData="M488,434 L584,334 C618,298 648,285 678,285 C734,285 768,325 778,395 L806,618 C812,664 786,690 744,690 L618,690 C588,690 578,670 582,638 L604,492 C566,536 530,576 502,596 L468,520 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="710"
+                            android:endY="690"
+                            android:startX="660"
+                            android:startY="290"
+                            android:type="linear">
+                            <item android:color="#FFFFFFFF" android:offset="0.0" />
+                            <item android:color="#FFECFBFF" android:offset="0.46" />
+                            <item android:color="#FF9BEBFF" android:offset="0.78" />
+                            <item android:color="#FF60DCFF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- Right Arch Inner Fold Shadow -->
+                <path android:pathData="M488,434 L584,334 C608,308 632,294 656,288 L620,468 C580,506 544,548 508,582 L468,520 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="625"
+                            android:endY="355"
+                            android:startX="500"
+                            android:startY="440"
+                            android:type="linear">
+                            <item android:color="#F2257EFF" android:offset="0.0" />
+                            <item android:color="#736AC4FF" android:offset="0.55" />
+                            <item android:color="#00FFFFFF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- 4. Stylized "M" — Blue Shaded Inner Web -->
+                <path android:pathData="M352,426 L516,588 C482,620 434,648 372,666 L336,670 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="390"
+                            android:endY="665"
+                            android:startX="455"
+                            android:startY="500"
+                            android:type="linear">
+                            <item android:color="#FF1B68FA" android:offset="0.0" />
+                            <item android:color="#FF3AA7FF" android:offset="0.55" />
+                            <item android:color="#FF6BE0FF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- 5. Stylized "M" — Left Pillar & Front Diagonal Fold -->
+                <path android:pathData="M248,690 C202,692 186,660 194,610 L226,386 C238,314 278,285 330,285 C374,285 402,306 434,342 L542,462 C566,488 584,498 602,494 L538,576 C516,600 496,604 476,582 L364,430 L372,666 C330,680 286,688 248,690 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="310"
+                            android:endY="690"
+                            android:startX="340"
+                            android:startY="295"
+                            android:type="linear">
+                            <item android:color="#FFFFFFFF" android:offset="0.0" />
+                            <item android:color="#FFF2FCFF" android:offset="0.52" />
+                            <item android:color="#FFADEFFF" android:offset="0.82" />
+                            <item android:color="#FF7AE5FF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- Soft Blue Shading on Front Diagonal Tip -->
+                <path android:pathData="M364,430 L476,582 C496,604 516,600 538,576 L602,494 C584,498 566,488 542,462 L450,360 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="430"
+                            android:endY="450"
+                            android:startX="525"
+                            android:startY="590"
+                            android:type="linear">
+                            <item android:color="#B87DC4FF" android:offset="0.0" />
+                            <item android:color="#47BBE6FF" android:offset="0.55" />
+                            <item android:color="#00FFFFFF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- 6. Negative-Space Fork Cutout -->
+                <path
+                    android:fillColor="#FF02081E"
+                    android:pathData="M270,456 C267,449 278,444 282,451 L310,522 C314,530 326,525 322,517 L295,446 C292,439 304,434 307,441 L334,512 C338,520 350,515 346,507 L320,435 C317,428 329,423 332,430 L359,501 C363,509 375,504 371,496 L346,424 C343,417 355,412 358,419 L394,496 C406,522 396,546 385,568 C380,578 384,606 398,668 L364,676 C362,616 356,586 346,574 C326,558 302,554 288,522 Z" />
+
+                <!-- 7. Negative-Space Spoon Cutout -->
+                <path
+                    android:fillColor="#FF02081E"
+                    android:pathData="M686,414 C726,414 740,458 724,504 C712,538 688,558 674,572 C662,588 648,634 644,696 L614,696 C622,634 634,588 634,568 C618,546 608,512 616,478 C626,436 654,414 686,414 Z" />
+
+                <!-- 8. Orbital Swoosh (Front Bottom-Left Arc) — scales out behind star -->
+                <group android:name="swoosh_front">
+                    <path
+                        android:name="swoosh_front_path"
+                        android:pathData="M206,454 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="560"
+                                android:endY="540"
+                                android:startX="115"
+                                android:startY="710"
+                                android:type="linear">
+                                <item android:color="#FF5CE3FF" android:offset="0.0" />
+                                <item android:color="#FF298BFF" android:offset="0.30" />
+                                <item android:color="#FF1649BA" android:offset="0.68" />
+                                <item android:color="#FF0A205C" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+                <!-- 9. Star layer when passing IN FRONT of the M -->
+                <group
+                    android:name="star_front"
+                    android:pivotX="782"
+                    android:pivotY="250"
+                    android:scaleX="0.0"
+                    android:scaleY="0.0">
+                    <path android:pathData="M782,190 C785,228 800,245 836,250 C800,255 785,272 782,310 C779,272 764,255 728,250 C764,245 779,228 782,190 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="782"
+                                android:endY="310"
+                                android:startX="782"
+                                android:startY="190"
+                                android:type="linear">
+                                <item android:color="#FFC8F8FF" android:offset="0.0" />
+                                <item android:color="#FF7EE8FF" android:offset="0.50" />
+                                <item android:color="#FF35B8FF" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- 1. Top-back swoosh path morph (unrolls right-to-left directly behind star) -->
+    <target android:name="swoosh_top_path">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="111"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M718.0,265.0 C718.0,265.0 718.0,265.0 718.0,265.0 C718.0,265.0 718.0,265.0 718.0,265.0 Z"
+                    android:valueTo="M619.7,270.7 C652.7,266.1 685.7,264.0 718.0,265.0 C687.6,268.0 656.2,272.8 624.4,279.3 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="87"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M619.7,270.7 C652.7,266.1 685.7,264.0 718.0,265.0 C687.6,268.0 656.2,272.8 624.4,279.3 Z"
+                    android:valueTo="M518.4,292.8 C584.0,273.5 652.3,263.0 718.0,265.0 C656.4,271.0 590.2,284.7 526.2,304.8 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="71"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M518.4,292.8 C584.0,273.5 652.3,263.0 718.0,265.0 C656.4,271.0 590.2,284.7 526.2,304.8 Z"
+                    android:valueTo="M424.0,327.0 C516.0,287.0 620.0,262.0 718.0,265.0 C626.0,274.0 524.0,300.0 434.0,339.0 Z"
+                    android:valueType="pathType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 2. Front bottom-left swoosh path morph (unrolls along exact curve behind star) -->
+    <target android:name="swoosh_front_path">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:startOffset="423"
+                    android:duration="73"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 C206.0,454.0 206.0,454.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C164.0,485.0 129.5,522.0 107.8,561.5 C107.8,561.5 107.8,561.5 107.8,561.5 C107.8,561.5 107.8,561.5 107.8,561.5 C133.5,565.8 133.5,565.8 133.5,565.8 C133.5,565.8 133.5,565.8 133.5,565.8 C149.5,530.0 175.0,492.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="58"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C164.0,485.0 129.5,522.0 107.8,561.5 C107.8,561.5 107.8,561.5 107.8,561.5 C107.8,561.5 107.8,561.5 107.8,561.5 C133.5,565.8 133.5,565.8 133.5,565.8 C133.5,565.8 133.5,565.8 133.5,565.8 C149.5,530.0 175.0,492.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C86.0,684.0 86.0,684.0 86.0,684.0 C86.0,684.0 86.0,684.0 86.0,684.0 C118.0,664.0 118.0,664.0 118.0,664.0 C118.0,664.0 118.0,664.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="35"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C86.0,684.0 86.0,684.0 86.0,684.0 C86.0,684.0 86.0,684.0 86.0,684.0 C118.0,664.0 118.0,664.0 118.0,664.0 C118.0,664.0 118.0,664.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C91.9,709.1 108.6,728.3 133.3,741.3 C133.3,741.3 133.3,741.3 133.3,741.3 C158.7,711.2 158.7,711.2 158.7,711.2 C137.5,699.7 123.3,683.8 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="48"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C91.9,709.1 108.6,728.3 133.3,741.3 C133.3,741.3 133.3,741.3 133.3,741.3 C158.7,711.2 158.7,711.2 158.7,711.2 C137.5,699.7 123.3,683.8 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C98.1,734.9 154.1,761.6 233.1,761.6 C233.1,761.6 233.1,761.6 233.1,761.6 C244.3,732.5 244.3,732.5 244.3,732.5 C176.2,728.2 128.7,704.2 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="61"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C98.1,734.9 154.1,761.6 233.1,761.6 C233.1,761.6 233.1,761.6 233.1,761.6 C244.3,732.5 244.3,732.5 244.3,732.5 C176.2,728.2 128.7,704.2 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C104.0,760.0 220.0,782.0 364.0,742.0 C364.0,742.0 364.0,742.0 364.0,742.0 C358.0,724.0 358.0,724.0 358.0,724.0 C232.0,748.0 134.0,724.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="62"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C104.0,760.0 220.0,782.0 364.0,742.0 C364.0,742.0 364.0,742.0 364.0,742.0 C358.0,724.0 358.0,724.0 358.0,724.0 C232.0,748.0 134.0,724.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C104.0,760.0 220.0,782.0 364.0,742.0 C405.0,730.5 444.5,716.0 481.5,699.9 C437.5,704.5 398.0,716.0 358.0,724.0 C232.0,748.0 134.0,724.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="59"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C104.0,760.0 220.0,782.0 364.0,742.0 C405.0,730.5 444.5,716.0 481.5,699.9 C437.5,704.5 398.0,716.0 358.0,724.0 C232.0,748.0 134.0,724.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueTo="M206,454 C122.0,516.0 68.0,602.0 86.0,684.0 C104.0,760.0 220.0,782.0 364.0,742.0 C446.0,719.0 522.0,684.0 584.0,648.0 C516.0,678.0 438.0,708.0 358.0,724.0 C232.0,748.0 134.0,724.0 118.0,664.0 C104.0,606.0 144.0,530.0 206.0,454.0 Z"
+                    android:valueType="pathType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 3. Right swoosh path morph (unrolls upward along exact curve behind star) -->
+    <target android:name="swoosh_right_path">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:startOffset="931"
+                    android:duration="46"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M776.0,596.0 C776.0,596.0 776.0,596.0 776.0,596.0 C776.0,596.0 776.0,596.0 776.0,596.0 L772,568 C772.0,568.0 772.0,568.0 772.0,568.0 C772.0,568.0 772.0,568.0 772.0,568.0 Z"
+                    android:valueTo="M845.2,545.7 C845.2,545.7 845.2,545.7 845.2,545.7 C824.4,563.9 801.1,580.8 776.0,596.0 L772,568 C793.1,553.5 812.9,537.7 830.5,521.0 C830.5,521.0 830.5,521.0 830.5,521.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="49"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M845.2,545.7 C845.2,545.7 845.2,545.7 845.2,545.7 C824.4,563.9 801.1,580.8 776.0,596.0 L772,568 C793.1,553.5 812.9,537.7 830.5,521.0 C830.5,521.0 830.5,521.0 830.5,521.0 Z"
+                    android:valueTo="M900.0,485.6 C900.0,485.6 900.0,485.6 900.0,485.6 C870.7,527.2 826.9,565.2 776.0,596.0 L772,568 C814.9,538.5 852.4,503.7 876.7,467.0 C876.7,467.0 876.7,467.0 876.7,467.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="45"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M900.0,485.6 C900.0,485.6 900.0,485.6 900.0,485.6 C870.7,527.2 826.9,565.2 776.0,596.0 L772,568 C814.9,538.5 852.4,503.7 876.7,467.0 C876.7,467.0 876.7,467.0 876.7,467.0 Z"
+                    android:valueTo="M932.0,422.0 C932.0,422.0 932.0,422.0 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C902.0,412.0 902.0,412.0 902.0,412.0 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="48"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M932.0,422.0 C932.0,422.0 932.0,422.0 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C902.0,412.0 902.0,412.0 902.0,412.0 Z"
+                    android:valueTo="M933.9,353.9 C940.0,372.9 939.6,395.6 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C907.3,390.9 907.1,372.4 902.3,356.2 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="48"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M933.9,353.9 C940.0,372.9 939.6,395.6 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C907.3,390.9 907.1,372.4 902.3,356.2 Z"
+                    android:valueTo="M895.1,307.0 C933.2,330.1 947.4,368.4 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C912.7,369.1 901.0,337.0 873.4,313.3 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="67"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="pathData"
+                    android:valueFrom="M895.1,307.0 C933.2,330.1 947.4,368.4 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C912.7,369.1 901.0,337.0 873.4,313.3 Z"
+                    android:valueTo="M822.0,284.0 C912.0,296.0 955.0,342.0 932.0,422.0 C912.0,488.0 852.0,550.0 776.0,596.0 L772,568 C836.0,524.0 888.0,468.0 902.0,412.0 C918.0,348.0 884.0,308.0 822.0,284.0 Z"
+                    android:valueType="pathType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 4. Star BEHIND the M -->
+    <target android:name="star_back">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1300" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="translateX" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="-64.0" />
+                    <keyframe android:fraction="0.040" android:value="-104.3" />
+                    <keyframe android:fraction="0.080" android:value="-152.8" />
+                    <keyframe android:fraction="0.120" android:value="-209.0" />
+                    <keyframe android:fraction="0.160" android:value="-272.0" />
+                    <keyframe android:fraction="0.200" android:value="-340.6" />
+                    <keyframe android:fraction="0.240" android:value="-413.7" />
+                    <keyframe android:fraction="0.280" android:value="-491.0" />
+                    <keyframe android:fraction="0.320" android:value="-568.5" />
+                    <keyframe android:fraction="0.324" android:value="-575.9" />
+                    <keyframe android:fraction="0.360" android:value="-633.8" />
+                    <keyframe android:fraction="0.400" android:value="-678.2" />
+                    <keyframe android:fraction="0.440" android:value="-663.0" />
+                    <keyframe android:fraction="0.480" android:value="-568.7" />
+                    <keyframe android:fraction="0.520" android:value="-464.0" />
+                    <keyframe android:fraction="0.560" android:value="-362.5" />
+                    <keyframe android:fraction="0.600" android:value="-266.3" />
+                    <keyframe android:fraction="0.630" android:value="-198.0" />
+                    <keyframe android:fraction="0.640" android:value="-174.5" />
+                    <keyframe android:fraction="0.680" android:value="-82.6" />
+                    <keyframe android:fraction="0.720" android:value="1.9" />
+                    <keyframe android:fraction="0.731" android:value="21.8" />
+                    <keyframe android:fraction="0.760" android:value="68.8" />
+                    <keyframe android:fraction="0.800" android:value="117.8" />
+                    <keyframe android:fraction="0.840" android:value="139.8" />
+                    <keyframe android:fraction="0.880" android:value="121.4" />
+                    <keyframe android:fraction="0.920" android:value="75.0" />
+                    <keyframe android:fraction="0.960" android:value="30.3" />
+                    <keyframe android:fraction="1.000" android:value="0.0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="15.0" />
+                    <keyframe android:fraction="0.040" android:value="17.6" />
+                    <keyframe android:fraction="0.080" android:value="23.8" />
+                    <keyframe android:fraction="0.120" android:value="35.1" />
+                    <keyframe android:fraction="0.160" android:value="52.6" />
+                    <keyframe android:fraction="0.200" android:value="77.7" />
+                    <keyframe android:fraction="0.240" android:value="110.3" />
+                    <keyframe android:fraction="0.280" android:value="148.8" />
+                    <keyframe android:fraction="0.320" android:value="198.0" />
+                    <keyframe android:fraction="0.324" android:value="203.9" />
+                    <keyframe android:fraction="0.360" android:value="268.8" />
+                    <keyframe android:fraction="0.400" android:value="358.0" />
+                    <keyframe android:fraction="0.440" android:value="455.6" />
+                    <keyframe android:fraction="0.480" android:value="495.3" />
+                    <keyframe android:fraction="0.520" android:value="491.5" />
+                    <keyframe android:fraction="0.560" android:value="466.6" />
+                    <keyframe android:fraction="0.600" android:value="430.2" />
+                    <keyframe android:fraction="0.630" android:value="398.0" />
+                    <keyframe android:fraction="0.640" android:value="390.5" />
+                    <keyframe android:fraction="0.680" android:value="360.9" />
+                    <keyframe android:fraction="0.720" android:value="325.5" />
+                    <keyframe android:fraction="0.731" android:value="311.4" />
+                    <keyframe android:fraction="0.760" android:value="271.0" />
+                    <keyframe android:fraction="0.800" android:value="208.0" />
+                    <keyframe android:fraction="0.840" android:value="139.0" />
+                    <keyframe android:fraction="0.880" android:value="77.9" />
+                    <keyframe android:fraction="0.920" android:value="45.2" />
+                    <keyframe android:fraction="0.960" android:value="26.6" />
+                    <keyframe android:fraction="1.000" android:value="0.0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="0.88" />
+                    <keyframe android:fraction="0.322" android:value="0.88" />
+                    <keyframe android:fraction="0.324" android:value="0.00" />
+                    <keyframe android:fraction="0.630" android:value="0.00" />
+                    <keyframe android:fraction="0.632" android:value="0.86" />
+                    <keyframe android:fraction="0.729" android:value="0.86" />
+                    <keyframe android:fraction="0.731" android:value="0.00" />
+                    <keyframe android:fraction="1.000" android:value="0.00" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="0.88" />
+                    <keyframe android:fraction="0.322" android:value="0.88" />
+                    <keyframe android:fraction="0.324" android:value="0.00" />
+                    <keyframe android:fraction="0.630" android:value="0.00" />
+                    <keyframe android:fraction="0.632" android:value="0.86" />
+                    <keyframe android:fraction="0.729" android:value="0.86" />
+                    <keyframe android:fraction="0.731" android:value="0.00" />
+                    <keyframe android:fraction="1.000" android:value="0.00" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+
+    <!-- 5. Star IN FRONT of the M -->
+    <target android:name="star_front">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1300" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="translateX" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="-64.0" />
+                    <keyframe android:fraction="0.040" android:value="-104.3" />
+                    <keyframe android:fraction="0.080" android:value="-152.8" />
+                    <keyframe android:fraction="0.120" android:value="-209.0" />
+                    <keyframe android:fraction="0.160" android:value="-272.0" />
+                    <keyframe android:fraction="0.200" android:value="-340.6" />
+                    <keyframe android:fraction="0.240" android:value="-413.7" />
+                    <keyframe android:fraction="0.280" android:value="-491.0" />
+                    <keyframe android:fraction="0.320" android:value="-568.5" />
+                    <keyframe android:fraction="0.324" android:value="-575.9" />
+                    <keyframe android:fraction="0.360" android:value="-633.8" />
+                    <keyframe android:fraction="0.400" android:value="-678.2" />
+                    <keyframe android:fraction="0.440" android:value="-663.0" />
+                    <keyframe android:fraction="0.480" android:value="-568.7" />
+                    <keyframe android:fraction="0.520" android:value="-464.0" />
+                    <keyframe android:fraction="0.560" android:value="-362.5" />
+                    <keyframe android:fraction="0.600" android:value="-266.3" />
+                    <keyframe android:fraction="0.630" android:value="-198.0" />
+                    <keyframe android:fraction="0.640" android:value="-174.5" />
+                    <keyframe android:fraction="0.680" android:value="-82.6" />
+                    <keyframe android:fraction="0.720" android:value="1.9" />
+                    <keyframe android:fraction="0.731" android:value="21.8" />
+                    <keyframe android:fraction="0.760" android:value="68.8" />
+                    <keyframe android:fraction="0.800" android:value="117.8" />
+                    <keyframe android:fraction="0.840" android:value="139.8" />
+                    <keyframe android:fraction="0.880" android:value="121.4" />
+                    <keyframe android:fraction="0.920" android:value="75.0" />
+                    <keyframe android:fraction="0.960" android:value="30.3" />
+                    <keyframe android:fraction="1.000" android:value="0.0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="15.0" />
+                    <keyframe android:fraction="0.040" android:value="17.6" />
+                    <keyframe android:fraction="0.080" android:value="23.8" />
+                    <keyframe android:fraction="0.120" android:value="35.1" />
+                    <keyframe android:fraction="0.160" android:value="52.6" />
+                    <keyframe android:fraction="0.200" android:value="77.7" />
+                    <keyframe android:fraction="0.240" android:value="110.3" />
+                    <keyframe android:fraction="0.280" android:value="148.8" />
+                    <keyframe android:fraction="0.320" android:value="198.0" />
+                    <keyframe android:fraction="0.324" android:value="203.9" />
+                    <keyframe android:fraction="0.360" android:value="268.8" />
+                    <keyframe android:fraction="0.400" android:value="358.0" />
+                    <keyframe android:fraction="0.440" android:value="455.6" />
+                    <keyframe android:fraction="0.480" android:value="495.3" />
+                    <keyframe android:fraction="0.520" android:value="491.5" />
+                    <keyframe android:fraction="0.560" android:value="466.6" />
+                    <keyframe android:fraction="0.600" android:value="430.2" />
+                    <keyframe android:fraction="0.630" android:value="398.0" />
+                    <keyframe android:fraction="0.640" android:value="390.5" />
+                    <keyframe android:fraction="0.680" android:value="360.9" />
+                    <keyframe android:fraction="0.720" android:value="325.5" />
+                    <keyframe android:fraction="0.731" android:value="311.4" />
+                    <keyframe android:fraction="0.760" android:value="271.0" />
+                    <keyframe android:fraction="0.800" android:value="208.0" />
+                    <keyframe android:fraction="0.840" android:value="139.0" />
+                    <keyframe android:fraction="0.880" android:value="77.9" />
+                    <keyframe android:fraction="0.920" android:value="45.2" />
+                    <keyframe android:fraction="0.960" android:value="26.6" />
+                    <keyframe android:fraction="1.000" android:value="0.0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="0.00" />
+                    <keyframe android:fraction="0.322" android:value="0.00" />
+                    <keyframe android:fraction="0.324" android:value="1.06" />
+                    <keyframe android:fraction="0.630" android:value="1.06" />
+                    <keyframe android:fraction="0.632" android:value="0.00" />
+                    <keyframe android:fraction="0.729" android:value="0.00" />
+                    <keyframe android:fraction="0.731" android:value="1.06" />
+                    <keyframe android:fraction="0.950" android:value="1.22" />
+                    <keyframe android:fraction="1.000" android:value="1.00" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType">
+                    <keyframe android:fraction="0.000" android:value="0.00" />
+                    <keyframe android:fraction="0.322" android:value="0.00" />
+                    <keyframe android:fraction="0.324" android:value="1.06" />
+                    <keyframe android:fraction="0.630" android:value="1.06" />
+                    <keyframe android:fraction="0.632" android:value="0.00" />
+                    <keyframe android:fraction="0.729" android:value="0.00" />
+                    <keyframe android:fraction="0.731" android:value="1.06" />
+                    <keyframe android:fraction="0.950" android:value="1.22" />
+                    <keyframe android:fraction="1.000" android:value="1.00" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+
+</animated-vector>

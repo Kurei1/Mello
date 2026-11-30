@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- Step Marker Target Badge -->
+    <TextView
+        android:id="@+id/tvMarkerLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="[I] رقم التسجيل"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:background="@drawable/bg_marker_pill"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="3dp"
+        android:layout_marginBottom="4dp"
+        android:elevation="6dp" />
+
+    <!-- Circular Bullseye Target Crosshair -->
+    <FrameLayout
+        android:id="@+id/markerCircle"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:background="@drawable/bg_target_crosshair"
+        android:elevation="6dp">
+
+        <!-- Horizontal reticle line -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1.5dp"
+            android:layout_gravity="center"
+            android:background="#34D399" />
+
+        <!-- Vertical reticle line -->
+        <View
+            android:layout_width="1.5dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="#34D399" />
+
+        <!-- Center Glowing Pin -->
+        <View
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_center_dot" />
+
+    </FrameLayout>
+
+</LinearLayout>

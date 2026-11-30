@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MealBooker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#02081E</item>
+        <item name="android:statusBarColor">#02081E</item>
+        <item name="android:navigationBarColor">#02081E</item>
+        <item name="android:windowSplashScreenBackground">#02081E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_mello_splash</item>
+        <item name="android:windowSplashScreenAnimationDuration">1850</item>
+    </style>
+</resources>

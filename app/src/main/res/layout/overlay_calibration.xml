@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@android:color/transparent">
+
+    <!-- Draggable Crosshair Target -->
+    <FrameLayout
+        android:id="@+id/targetCrosshair"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@android:drawable/btn_default">
+
+        <View
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="center"
+            android:background="#10B981" />
+    </FrameLayout>
+
+    <!-- Instruction Panel -->
+    <LinearLayout
+        android:layout_width="260dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#131B26"
+        android:padding="12dp"
+        android:layout_marginTop="6dp">
+
+        <TextView
+            android:id="@+id/tvInstruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Place marker over target"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnCloseOverlay"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:text="إلغاء"
+                android:textSize="12sp"
+                android:textColor="#EF4444"
+                android:background="#1F2937" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="match_parent" />
+
+            <Button
+                android:id="@+id/btnNextStep"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:text="التالي ✓"
+                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:background="#059669" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>

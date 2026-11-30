@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mello</string>
+    <string name="accessibility_service_name">Mello Auto-Booking Assistant</string>
+    <string name="accessibility_service_description">Automates meal reservation in the PROGRES student portal according to your chosen weekly agenda.</string>
+</resources>

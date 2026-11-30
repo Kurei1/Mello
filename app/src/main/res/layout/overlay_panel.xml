@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:padding="4dp">
+
+    <!-- Style #18: Floating Circular Progress Ring (also draggable!) -->
+    <com.mealbooker.app.service.CalibrationRingView
+        android:id="@+id/calibrationRingView"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
+        android:layout_marginEnd="10dp"
+        android:elevation="12dp" />
+
+    <!-- Style #18: Sleek Emerald-Bordered Dark Glass Tooltip Card -->
+    <LinearLayout
+        android:id="@+id/tooltipCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:background="@drawable/bg_style18_tooltip"
+        android:paddingStart="13dp"
+        android:paddingEnd="11dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:elevation="12dp">
+
+        <!-- Draggable Header Row: Step Title + Close -->
+        <LinearLayout
+            android:id="@+id/panelHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tvStepBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvStepTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Action Recorder"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <Button
+                android:id="@+id/btnCancelOverlay"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:text="✕"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:background="@android:color/transparent"
+                android:padding="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp" />
+        </LinearLayout>
+
+        <!-- Step Instruction Text -->
+        <TextView
+            android:id="@+id/tvInstructionDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Place the marker over the target button, then tap Next"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="3dp" />
+
+        <!-- Hidden Special Action Button (kept for layout ID compatibility) -->
+        <Button
+            android:id="@+id/btnSpecialAction"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_style18_next_btn" />
+
+        <!-- Compact Pill Action Row -->
+        <LinearLayout
+            android:id="@+id/normalButtonsRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="9dp">
+
+            <Button
+                android:id="@+id/btnPrevStep"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="0.9"
+                android:text="Prev"
+                android:textAllCaps="false"
+                android:textSize="11.5sp"
+                android:textColor="#94A3B8"
+                android:padding="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/bg_style18_sec_btn" />
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="1dp" />
+
+            <Button
+                android:id="@+id/btnSkipStep"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="0.9"
+                android:text="Skip"
+                android:textAllCaps="false"
+                android:textSize="11.5sp"
+                android:textColor="#CBD5E1"
+                android:padding="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/bg_style18_sec_btn" />
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="1dp" />
+
+            <Button
+                android:id="@+id/btnNextStep"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1.35"
+                android:text="Next ✓"
+                android:textAllCaps="false"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/bg_style18_next_btn" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>
