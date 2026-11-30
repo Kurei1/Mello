@@ -895,6 +895,12 @@ object MelloUpdateManager {
         val currentVersion = normalizeVersion(getInstalledVersion(context))
         if (currentVersion.isBlank()) return null
 
+        // Initial beta (1.0.0b) and initial stable release (1.0.0) never show a "What's New" update popup
+        if (currentVersion.equals("1.0.0b", ignoreCase = true) || currentVersion == "1.0.0") {
+            prefs.edit().putString(KEY_LAST_SEEN_WHATS_NEW_VERSION, currentVersion).apply()
+            return null
+        }
+
         val lastSeen = normalizeVersion(prefs.getString(KEY_LAST_SEEN_WHATS_NEW_VERSION, "") ?: "")
         // Fresh install: record current version silently so we only show "What's New" after an actual update
         if (lastSeen.isBlank()) {
