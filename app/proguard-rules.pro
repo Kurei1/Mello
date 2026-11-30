@@ -6,9 +6,11 @@
 -keep class com.mealbooker.app.service.BookingAlarmReceiver { *; }
 -keep class com.mealbooker.app.service.MismatchActionReceiver { *; }
 -keep class com.mealbooker.app.service.NetworkRetryWorker { *; }
+-keep class com.mealbooker.app.service.RemoteNotifSyncWorker { *; }
 
-# Keep Room entities & generated DAO/Database classes
+# Keep Room entities & feedback models
 -keep class com.mealbooker.app.data.model.** { *; }
+-keep class com.mealbooker.app.data.feedback.** { *; }
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging.**
 

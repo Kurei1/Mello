@@ -131,6 +131,40 @@ object MelloUpdateManager {
     private const val KEY_PENDING_WHATS_NEW_VERSION = "pending_whats_new_version"
     private const val KEY_PENDING_WHATS_NEW_TEXT = "pending_whats_new_text"
     private const val KEY_LAST_SEEN_WHATS_NEW_VERSION = "last_seen_whats_new_version"
+    private const val KEY_LAST_SEEN_BETA_VERSION = "last_seen_beta_version"
+
+    // Edit these release notes before pushing each new update so users who update see what was fixed!
+    private fun currentReleaseNotes(lang: String): String = when (lang) {
+        "ar" -> "• تحسين استقرار الحجز التلقائي وتتبع الأزرار الديناميكي في PROGRES\n• إضافة قوالب الأيام الذكية وتبديل المطاعم الأسبوعي\n• إضافة تنبيه عدم الاتصال بالإنترنت وتحسين نظام الملاحظات والتقييم"
+        "fr" -> "• Amélioration de la fiabilité de réservation PROGRES et du suivi dynamique des boutons\n• Préréglages intelligents par jour et alternance hebdomadaire des restaurants\n• Notification hors ligne et système de retours/avis amélioré"
+        else -> "• Improved PROGRES auto-booking reliability & dynamic button tracking\n• Smart per-day schedule presets & weekly alternating restaurants\n• Offline status toast & upgraded feedback and star-rating reviews"
+    }
+
+    /**
+     * Returns true if the version string denotes a beta build (e.g. "1.0.0b", "1.0.1b2", "1.0.0-beta").
+     */
+    fun isBetaVersion(version: String): Boolean {
+        val clean = version.trim().lowercase(Locale.US)
+        if (clean.isBlank()) return false
+        return clean.contains("beta") || Regex("""\d+b\d*$""").containsMatchIn(clean)
+    }
+
+    fun shouldShowBetaWelcome(context: Context): Boolean {
+        val currentVersion = normalizeVersion(getInstalledVersion(context))
+        if (!isBetaVersion(currentVersion)) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastSeenBeta = normalizeVersion(prefs.getString(KEY_LAST_SEEN_BETA_VERSION, "") ?: "")
+        return lastSeenBeta != currentVersion
+    }
+
+    fun markBetaWelcomeSeen(context: Context) {
+        val currentVersion = normalizeVersion(getInstalledVersion(context))
+        if (currentVersion.isBlank()) return
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_SEEN_BETA_VERSION, currentVersion)
+            .apply()
+    }
 
     private val _downloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
     val downloadState: StateFlow<UpdateDownloadState> = _downloadState.asStateFlow()
@@ -859,15 +893,23 @@ object MelloUpdateManager {
     fun getWhatsNewIfUnseen(context: Context): WhatsNewInfo? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val currentVersion = normalizeVersion(getInstalledVersion(context))
+        if (currentVersion.isBlank()) return null
+
         val lastSeen = normalizeVersion(prefs.getString(KEY_LAST_SEEN_WHATS_NEW_VERSION, "") ?: "")
-        if (currentVersion.isBlank() || currentVersion == lastSeen) return null
+        // Fresh install: record current version silently so we only show "What's New" after an actual update
+        if (lastSeen.isBlank()) {
+            prefs.edit().putString(KEY_LAST_SEEN_WHATS_NEW_VERSION, currentVersion).apply()
+            return null
+        }
+        if (currentVersion == lastSeen) return null
 
         val pendingVer = normalizeVersion(prefs.getString(KEY_PENDING_WHATS_NEW_VERSION, "") ?: "")
         val pendingText = prefs.getString(KEY_PENDING_WHATS_NEW_TEXT, "")?.trim().orEmpty()
+        val lang = com.mealbooker.app.data.pref.SecurePreferences(context).appLanguage.lowercase(Locale.US)
         val notes = if (pendingVer == currentVersion && pendingText.isNotBlank()) {
             pendingText
         } else {
-            "• Smart BookingAlertEvaluator & 30-minute recheck loop\n• Adaptive User Habit Learning for booking times\n• In-app media viewer & offline ticket caching\n• Version-aware updates & background App Info alerts"
+            currentReleaseNotes(lang)
         }
         return WhatsNewInfo(version = currentVersion, notes = notes)
     }
@@ -905,11 +947,22 @@ object MelloUpdateManager {
     }
 
     fun isNewerVersion(remote: String, local: String): Boolean {
-        val rClean = normalizeVersion(remote)
-        val lClean = normalizeVersion(local)
-        if (rClean.isBlank()) return false
-        val rParts = rClean.split(".").mapNotNull { it.toIntOrNull() }
-        val lParts = lClean.split(".").mapNotNull { it.toIntOrNull() }
+        val rRaw = remote.trim().removePrefix("v").removePrefix("V")
+        val lRaw = local.trim().removePrefix("v").removePrefix("V")
+        if (rRaw.isBlank()) return false
+
+        fun parseParts(ver: String): List<Int> =
+            Regex("""\d+""").findAll(ver.substringBefore("b").substringBefore("B").substringBefore("-"))
+                .mapNotNull { it.value.toIntOrNull() }
+                .toList()
+
+        fun betaNumber(ver: String): Int {
+            val m = Regex("""(?:beta|b)(\d*)$""", RegexOption.IGNORE_CASE).find(ver) ?: return Int.MAX_VALUE
+            return m.groupValues[1].toIntOrNull() ?: 0
+        }
+
+        val rParts = parseParts(rRaw)
+        val lParts = parseParts(lRaw)
         val max = maxOf(rParts.size, lParts.size)
         for (i in 0 until max) {
             val r = rParts.getOrElse(i) { 0 }
@@ -917,7 +970,8 @@ object MelloUpdateManager {
             if (r > l) return true
             if (r < l) return false
         }
-        return false
+        // Same numeric base (e.g. 1.0.0b vs 1.0.0, or 1.0.0b1 vs 1.0.0b2): stable (Int.MAX_VALUE) > beta
+        return betaNumber(rRaw) > betaNumber(lRaw)
     }
 
     private fun formatBytes(bytes: Long): String {

@@ -175,6 +175,8 @@ fun MainAppScreen(
     val updateState by MelloUpdateManager.downloadState.collectAsState()
     var showRemoteNotifDialog by remember { mutableStateOf(false) }
     var whatsNewInfo by remember(context) { mutableStateOf(MelloUpdateManager.getWhatsNewIfUnseen(context)) }
+    var showBetaWelcome by remember(context) { mutableStateOf(MelloUpdateManager.shouldShowBetaWelcome(context)) }
+    val installedVersion = remember(context) { MelloUpdateManager.normalizeVersion(MelloUpdateManager.getInstalledVersion(context)) }
     var pendingFeedbackTicketId by remember { mutableStateOf<String?>(null) }
     val adminReplyAlert by com.mealbooker.app.data.feedback.ServerChecker.pendingAdminReplyAlert.collectAsState()
     val isOnline = rememberIsOnline(context)
@@ -442,6 +444,23 @@ fun MainAppScreen(
                         onDismiss = {
                             MelloUpdateManager.markWhatsNewSeen(context, info.version)
                             whatsNewInfo = null
+                        }
+                    )
+                }
+
+                if (whatsNewInfo == null && showBetaWelcome) {
+                    com.mealbooker.app.ui.components.BetaWelcomeDialog(
+                        version = installedVersion,
+                        onOpenFeedback = {
+                            MelloUpdateManager.markBetaWelcomeSeen(context)
+                            showBetaWelcome = false
+                            openedSubPageFromHome = false
+                            settingsPage = SettingsPage.Feedback
+                            scope.launch { pagerState.scrollToPage(2) }
+                        },
+                        onDismiss = {
+                            MelloUpdateManager.markBetaWelcomeSeen(context)
+                            showBetaWelcome = false
                         }
                     )
                 }

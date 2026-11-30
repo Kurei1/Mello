@@ -969,3 +969,134 @@ fun WhatsNewDialog(
         }
     }
 }
+
+@Composable
+fun BetaWelcomeDialog(
+    version: String,
+    onOpenFeedback: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val lang = remember(context) { resolveAppLang(context) }
+    val amberAccent = Color(0xFFF59E0B)
+
+    val title = when (lang) {
+        "ar" -> "ميلو في وضع التجربة (Beta)"
+        "fr" -> "Mello est en version Bêta"
+        else -> "Mello is in Beta Mode"
+    }
+    val badgeText = "BETA v$version"
+    val body = when (lang) {
+        "ar" -> "شكراً لتجربتك النسخة التجريبية من ميلو! التطبيق حالياً في مرحلة الاختبار.\n\nإذا واجهت أي خطأ أو مشكلة، أو كانت لديك أفكار وميزات تود إضافتها، يرجى إرسالها مباشرة من قسم الملاحظات (Feedback) داخل التطبيق."
+        "fr" -> "Merci d'essayer cette version bêta de Mello ! L'application est actuellement en phase de test.\n\nSi vous rencontrez un bug ou avez des idées de fonctionnalités, envoyez-les directement depuis la section Feedback dans l'application."
+        else -> "Thanks for testing this Beta build of Mello! The app is currently in Beta mode.\n\nIf you find any bugs, glitches, or have feature ideas you'd like to see added, please send them through the in-app Feedback section."
+    }
+    val openFeedbackText = when (lang) {
+        "ar" -> "فتح الملاحظات"
+        "fr" -> "Ouvrir Feedback"
+        else -> "Open Feedback"
+    }
+    val gotItText = when (lang) {
+        "ar" -> "حسناً"
+        "fr" -> "Compris"
+        else -> "Got it"
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, amberAccent.copy(alpha = 0.50f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(amberAccent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Science,
+                            contentDescription = null,
+                            tint = amberAccent,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = amberAccent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, amberAccent.copy(alpha = 0.40f))
+                        ) {
+                            Text(
+                                text = badgeText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = amberAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                Text(
+                    text = body,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f)
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenFeedback,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, amberAccent.copy(alpha = 0.55f)),
+                        modifier = Modifier.weight(1f).height(42.dp)
+                    ) {
+                        Text(
+                            text = openFeedbackText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = amberAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
+                        modifier = Modifier.weight(1f).height(42.dp)
+                    ) {
+                        Text(gotItText, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
