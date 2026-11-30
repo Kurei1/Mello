@@ -17,9 +17,28 @@ val envProps = Properties().apply {
 val supaUrl = (envProps.getProperty("SUPABASE_URL") ?: "https://wttvrihyhbopgzuilisu.supabase.co").trim()
 val supaPubKey = (envProps.getProperty("SUPABASE_PUBLISHABLE_KEY") ?: "").trim()
 
+val keystoreProps = Properties().apply {
+    val ksFile = rootProject.file("keystore.properties")
+    if (ksFile.exists()) {
+        ksFile.inputStream().use { load(it) }
+    }
+}
+
 android {
     namespace = "com.mealbooker.app"
     compileSdk = 34
+
+    signingConfigs {
+        create("release") {
+            val sf = keystoreProps.getProperty("storeFile")
+            if (!sf.isNullOrBlank()) {
+                storeFile = rootProject.file(sf)
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "kurei.mello.app"
@@ -40,7 +59,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystoreProps.containsKey("storeFile")) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
