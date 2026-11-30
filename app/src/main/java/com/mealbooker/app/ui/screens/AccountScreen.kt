@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class SettingsPage {
-    Menu, Appearance, ExtractedData, Credentials, Notifications, Scheduler, AppAccess, Feedback, About
+    Menu, Appearance, ExtractedData, Credentials, Notifications, Scheduler, AppAccess, Feedback, Support, About
 }
 
 private enum class SchedulerTimeTarget {
@@ -391,12 +391,32 @@ fun AccountScreen(
         else -> "Report bugs, request features & chat with support"
     }
 
+    var feedbackInitialCategory by remember { mutableStateOf<com.mealbooker.app.data.feedback.TicketCategory?>(null) }
+
     if (currentPage == SettingsPage.Notifications) {
         NotificationsScreen(onBack = onBackFromSubPage)
         return
     }
     if (currentPage == SettingsPage.Feedback) {
-        FeedbackScreen(onBack = onBackFromSubPage, initialTicketId = initialFeedbackTicketId)
+        FeedbackScreen(
+            onBack = {
+                feedbackInitialCategory = null
+                onBackFromSubPage()
+            },
+            initialTicketId = initialFeedbackTicketId,
+            initialCategory = feedbackInitialCategory
+        )
+        return
+    }
+    if (currentPage == SettingsPage.Support) {
+        SupportScreen(
+            langCode = currentLangCode,
+            onBack = onBackFromSubPage,
+            onOpenReview = {
+                feedbackInitialCategory = com.mealbooker.app.data.feedback.TicketCategory.REVIEW
+                onPageChange(SettingsPage.Feedback)
+            }
+        )
         return
     }
 
@@ -583,7 +603,26 @@ fun AccountScreen(
                     title = labelFeedback,
                     subtitle = subFeedback,
                     colors = colors,
-                    onClick = { onPageChange(SettingsPage.Feedback) }
+                    onClick = {
+                        feedbackInitialCategory = null
+                        onPageChange(SettingsPage.Feedback)
+                    }
+                )
+                SettingsMenuRow(
+                    icon = Icons.Default.Favorite,
+                    iconTint = Color(0xFFFF5E5B),
+                    title = when (currentLangCode) {
+                        "ar" -> "ادعم Mello"
+                        "fr" -> "Soutenir Mello"
+                        else -> "Support Mello"
+                    },
+                    subtitle = when (currentLangCode) {
+                        "ar" -> "رسالة من Kurei، Ko-fi، صفحة المشروع والتقييمات"
+                        "fr" -> "Un mot de Kurei, Ko-fi, page du projet & avis"
+                        else -> "A note from Kurei, Ko-fi, project page & reviews"
+                    },
+                    colors = colors,
+                    onClick = { onPageChange(SettingsPage.Support) }
                 )
                 SettingsMenuRow(
                     icon = Icons.Default.Info,
@@ -1993,7 +2032,7 @@ fun AccountScreen(
                 )
             }
 
-            SettingsPage.Notifications, SettingsPage.Feedback -> Unit
+            SettingsPage.Notifications, SettingsPage.Feedback, SettingsPage.Support -> Unit
         }
 
         Spacer(modifier = Modifier.height(16.dp))
