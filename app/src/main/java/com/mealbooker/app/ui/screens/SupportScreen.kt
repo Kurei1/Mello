@@ -97,13 +97,13 @@ fun SupportScreen(
 
     fun shareAppWithFriends() {
         val shareText = when (resolvedLang) {
-            "ar" -> "جرّب تطبيق Mello — مساعد مجاني يحجز وجبات الإطعام الجامعي في PROGRES تلقائياً باش ما تزيدش تنسى بعد منتصف الليل!\n\n" +
+            "ar" -> "جرّب تطبيق Mello — تطبيق مجاني يحجز وجبات الإطعام الجامعي في PROGRES تلقائياً حتى لا تنسى أبداً!\n\n" +
                 "⬇ التحميل المباشر:\n$directDownloadUrl\n\n" +
                 "🌐 صفحة المشروع والتقييمات:\n$projectPageUrl"
-            "fr" -> "Essaie Mello — une appli gratuite qui réserve automatiquement tes repas universitaires sur PROGRES pour ne plus jamais oublier après minuit !\n\n" +
+            "fr" -> "Essaie Mello — une appli gratuite qui réserve automatiquement tes repas universitaires sur PROGRES pour ne plus jamais oublier !\n\n" +
                 "⬇ Téléchargement direct :\n$directDownloadUrl\n\n" +
                 "🌐 Page du projet & avis :\n$projectPageUrl"
-            else -> "Check out Mello — a free app that automatically books your PROGRES university meals so you never forget after 12 AM again!\n\n" +
+            else -> "Check out Mello — a free app that automatically books your PROGRES university meals so you never forget to!\n\n" +
                 "⬇ Direct Download:\n$directDownloadUrl\n\n" +
                 "🌐 Project Page & Reviews:\n$projectPageUrl"
         }
