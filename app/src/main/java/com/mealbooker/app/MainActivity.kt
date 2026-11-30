@@ -221,6 +221,7 @@ fun MainAppScreen(
     LaunchedEffect(isOnline) {
         if (isOnline) {
             com.mealbooker.app.data.feedback.ServerChecker.registerMemberIfNeeded(context)
+            MelloUpdateManager.fetchRemoteNotifications(context)
         }
     }
 
@@ -439,9 +440,14 @@ fun MainAppScreen(
                         isMuted = isNotifsMuted,
                         modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                         onActionClick = { actionType, _ ->
-                            if (actionType.equals("update", ignoreCase = true)) {
-                                scope.launch {
+                            when (actionType.lowercase(java.util.Locale.US)) {
+                                "update" -> scope.launch {
                                     MelloUpdateManager.checkForUpdates(context, userInitiated = true)
+                                }
+                                "sup", "support" -> {
+                                    openedSubPageFromHome = false
+                                    settingsPage = SettingsPage.Support
+                                    scope.launch { pagerState.scrollToPage(2) }
                                 }
                             }
                         },
@@ -486,6 +492,9 @@ fun MainAppScreen(
                 }
 
                 if (showRemoteNotifDialog) {
+                    LaunchedEffect(Unit) {
+                        MelloUpdateManager.markAllNotificationsRead(context)
+                    }
                     MelloNotificationsDialog(
                         notifications = remoteNotifs,
                         isMuted = isNotifsMuted,

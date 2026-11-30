@@ -10,6 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -120,32 +122,65 @@ fun TopNotificationBanner(
         onDismiss()
     }
 
-    val (accentColor, iconVector) = remember(notification.actionType) {
-        when (notification.actionType.lowercase()) {
-            "update" -> BlueLight to Icons.Outlined.SystemUpdate
-            "warning" -> OrangeMeal to Icons.Outlined.Campaign
-            "link" -> EmeraldLight to Icons.AutoMirrored.Outlined.OpenInNew
-            else -> BlueLight to Icons.Outlined.TipsAndUpdates
+    val (accentColor, accentSecondary, iconVector) = remember(notification.actionType) {
+        when (notification.actionType.lowercase(java.util.Locale.US)) {
+            "welcome" -> Triple(Color(0xFF38BDF8), Color(0xFF818CF8), Icons.Outlined.Celebration)
+            "update" -> Triple(Color(0xFF00E676), Color(0xFF38BDF8), Icons.Outlined.SystemUpdate)
+            "tip" -> Triple(Color(0xFFFFAB00), Color(0xFFF59E0B), Icons.Outlined.TipsAndUpdates)
+            "warning" -> Triple(Color(0xFFFFAB00), Color(0xFFF97316), Icons.Outlined.WarningAmber)
+            "error", "alert" -> Triple(Color(0xFFFF3366), Color(0xFFF43F5E), Icons.Outlined.ErrorOutline)
+            "success" -> Triple(Color(0xFF10B981), Color(0xFF34D399), Icons.Outlined.CheckCircle)
+            "sup", "support" -> Triple(Color(0xFFFF5376), Color(0xFFA855F7), Icons.Outlined.FavoriteBorder)
+            "link" -> Triple(EmeraldLight, Color(0xFF38BDF8), Icons.AutoMirrored.Outlined.OpenInNew)
+            else -> Triple(Color(0xFF38BDF8), Color(0xFF6366F1), Icons.Outlined.Campaign)
         }
     }
 
-    val swipeThresholdPx = with(density) { 100.dp.toPx() }
+    val swipeThresholdPx = with(density) { 90.dp.toPx() }
+    val dismissOffscreenPx = with(density) { 420.dp.toPx() }
+
+    val locTitle = notification.localizedTitle(lang)
+    val locMsg = notification.localizedMessage(lang)
+    val locActionLabel = notification.localizedActionLabel(lang)
+    val isSupportType = notification.actionType.equals("sup", ignoreCase = true) ||
+        notification.actionType.equals("support", ignoreCase = true)
+
+    fun triggerAction() {
+        val targetUrl = notification.actionUrl.trim()
+        if (onActionClick != null && (notification.actionType.equals("update", ignoreCase = true) || isSupportType)) {
+            onActionClick(notification.actionType, targetUrl)
+        } else if (targetUrl.isNotBlank()) {
+            val validUrl = if (!targetUrl.startsWith("http://", ignoreCase = true) && !targetUrl.startsWith("https://", ignoreCase = true)) {
+                "https://$targetUrl"
+            } else targetUrl
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(validUrl)).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                )
+            }
+        } else if (onActionClick != null) {
+            onActionClick(notification.actionType, targetUrl)
+        }
+        onDismiss()
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .offset { IntOffset(offsetX.value.roundToInt(), 0) }
             .pointerInput(notification.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         scope.launch {
                             if (abs(offsetX.value) > swipeThresholdPx) {
-                                val target = if (offsetX.value > 0) 900f else -900f
-                                offsetX.animateTo(target, tween(180))
+                                val target = if (offsetX.value > 0) dismissOffscreenPx else -dismissOffscreenPx
+                                offsetX.animateTo(target, tween(150))
                                 onDismiss()
                             } else {
-                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                             }
                         }
                     },
@@ -154,69 +189,161 @@ fun TopNotificationBanner(
                     }
                 )
             },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-        shadowElevation = 10.dp
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f)),
+        shadowElevation = 14.dp
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        if (onActionClick != null) {
-                            onActionClick(notification.actionType, notification.actionUrl)
-                        } else if (notification.actionUrl.isNotBlank()) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(notification.actionUrl)))
-                            }
-                        }
-                        onDismiss()
-                    }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .clickable { triggerAction() }
+                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Left 46dp Frosted Square Icon Box
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(accentColor.copy(alpha = 0.16f)),
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(accentColor.copy(alpha = 0.28f), accentSecondary.copy(alpha = 0.16f))
+                            )
+                        )
+                        .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(13.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(iconVector, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    if (notification.badgeText.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(2.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f))
+                                .border(0.8.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = notification.badgeText,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Black,
+                                color = accentColor,
+                                lineHeight = 9.sp
+                            )
+                        }
+                    }
                 }
+
+                Spacer(modifier = Modifier.width(11.dp))
+
                 Column(modifier = Modifier.weight(1f)) {
-                    val locTitle = notification.localizedTitle(lang)
-                    val locMsg = notification.localizedMessage(lang)
                     Text(
-                        locTitle,
+                        text = locTitle,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (locMsg.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            locMsg,
-                            fontSize = 11.5.sp,
+                            text = locMsg,
+                            fontSize = 11.8.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 15.5.sp
                         )
                     }
+                    if (notification.actionUrl.isNotBlank() || notification.actionType.equals("update", ignoreCase = true) || isSupportType) {
+                        val buttonText = locActionLabel.ifBlank {
+                            when {
+                                notification.actionType.equals("update", ignoreCase = true) -> when (lang) {
+                                    "ar" -> "تحميل التحديث"
+                                    "fr" -> "Télécharger la mise à jour"
+                                    else -> "Download Update"
+                                }
+                                isSupportType -> when (lang) {
+                                    "ar" -> "دعم"
+                                    "fr" -> "Soutenir"
+                                    else -> "Support"
+                                }
+                                else -> when (lang) {
+                                    "ar" -> "عرض التفاصيل"
+                                    "fr" -> "Voir les détails"
+                                    else -> "View Details"
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accentColor.copy(alpha = 0.16f))
+                                .clickable { triggerAction() }
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = buttonText,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Icon(
+                                imageVector = if (isSupportType) Icons.Outlined.FavoriteBorder else Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
+                    }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // Circular Dismiss '✕' button
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Dismiss",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
-            LinearProgressIndicator(
-                progress = { progress.value },
-                color = accentColor,
-                trackColor = accentColor.copy(alpha = 0.15f),
-                modifier = Modifier.fillMaxWidth().height(2.5.dp)
-            )
+
+            // Bottom Gradient Countdown Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .background(accentColor.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.value.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(Brush.horizontalGradient(listOf(accentColor, accentSecondary)))
+                )
+            }
         }
     }
 }
@@ -578,7 +705,10 @@ fun MelloNotificationsDialog(
                                     )
                                 },
                                 onOpenUrl = { url ->
-                                    val target = url.ifBlank { "https://github.com/Kurei1/Mello/releases" }
+                                    val raw = url.trim().ifBlank { "https://github.com/Kurei1/Mello/releases" }
+                                    val target = if (!raw.startsWith("http://", ignoreCase = true) && !raw.startsWith("https://", ignoreCase = true)) {
+                                        "https://$raw"
+                                    } else raw
                                     runCatching {
                                         context.startActivity(
                                             Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
@@ -659,6 +789,7 @@ private fun NotificationSheetCard(
             "warning" -> Color(0xFFF97316) to Icons.Outlined.WarningAmber
             "error", "alert" -> Color(0xFFEF4444) to Icons.Outlined.ErrorOutline
             "success" -> Color(0xFF10B981) to Icons.Outlined.CheckCircle
+            "sup", "support" -> Color(0xFFFF5376) to Icons.Outlined.FavoriteBorder
             else -> BlueLight to Icons.Outlined.Info
         }
     }

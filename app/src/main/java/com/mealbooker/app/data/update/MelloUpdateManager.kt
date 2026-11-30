@@ -32,6 +32,7 @@ data class RemoteNotificationItem(
     val durationSeconds: Int = 6,
     val isRead: Boolean = false,
     val version: String = "",
+    val badgeText: String = "",
     val titleFr: String = "",
     val titleAr: String = "",
     val messageFr: String = "",
@@ -206,6 +207,14 @@ object MelloUpdateManager {
         }
     }
 
+    fun markAllNotificationsRead(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_DISMISSED_NOTIFS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        set.addAll(_remoteNotifications.value.map { it.id })
+        prefs.edit().putStringSet(KEY_DISMISSED_NOTIFS, set).apply()
+        _remoteNotifications.value = _remoteNotifications.value.map { it.copy(isRead = true) }
+    }
+
     fun toggleMute(context: Context) {
         val next = !_isMuted.value
         _isMuted.value = next
@@ -361,9 +370,16 @@ object MelloUpdateManager {
                     "action_label",
                     o.optString(
                         "action_text",
-                        if (!rawAction.startsWith("http://", ignoreCase = true) && !rawAction.startsWith("https://", ignoreCase = true)) rawAction else ""
+                        o.optString(
+                            "button",
+                            o.optString(
+                                "btn",
+                                if (!rawAction.startsWith("http://", ignoreCase = true) && !rawAction.startsWith("https://", ignoreCase = true)) rawAction else ""
+                            )
+                        )
                     )
                 ).trim()
+                val rawBadge = o.optString("badge", "").trim()
 
                 val enBlock = o.optJSONObject("en")
                 val frBlock = o.optJSONObject("fr")
@@ -395,7 +411,7 @@ object MelloUpdateManager {
                     o.optString("ver", "").ifBlank { o.optString("tag", "") }
                 }
                 val version = extractVersion(explicitVer, titleEn, url)
-                val dur = o.optInt("duration_seconds", o.optInt("durationSeconds", 6))
+                val dur = o.optInt("duration_seconds", o.optInt("durationSeconds", o.optInt("duration", 6)))
                 val dateStr = o.optString("date", "")
                 val parsedDateTs = parseDateMillis(dateStr) ?: o.optLong("timestamp", 0L).takeIf { it > 0L }
                 val ts = parsedDateTs ?: nowMs
@@ -417,6 +433,7 @@ object MelloUpdateManager {
                     durationSeconds = dur,
                     isRead = id in dismissed,
                     version = version,
+                    badgeText = rawBadge,
                     titleFr = titleFr,
                     titleAr = titleAr,
                     messageFr = msgFr,
