@@ -481,7 +481,7 @@ object ServerChecker {
                             attachmentSize = lSize,
                             createdAt = now + 500L
                         )
-                        sendMessageInSupabase(context, supaTicket, logMsg)
+                        sendReplyInSupabase(context, supaTicket.id, logMsg, updateTicketRow = false)
                         initialMsgs.add(logMsg)
                     }
                 }

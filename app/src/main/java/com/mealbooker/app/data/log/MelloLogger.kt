@@ -168,7 +168,7 @@ object MelloLogger {
 
         val prefs = runCatching { SecurePreferences(ctx) }.getOrNull()
         val lang = prefs?.appLanguage ?: "unknown"
-        val calibDone = runCatching { CalibrationStore(ctx).isFullyCalibrated() }.getOrDefault(false)
+        val calibDone = runCatching { CalibrationStore(ctx).getPoint("confirm_btn") != null }.getOrDefault(false)
         val day = dayFmt.get()?.format(Date()) ?: "logs"
         val fileName = "mello-logs-$day.txt"
 
