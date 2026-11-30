@@ -136,13 +136,33 @@ class MainActivity : FragmentActivity() {
             val context = LocalContext.current
             val prefs = remember { SecurePreferences(context) }
             var appThemeCode by remember { mutableStateOf(prefs.appTheme) }
+            var termsAccepted by remember {
+                mutableStateOf(com.mealbooker.app.ui.screens.TermsStore.isAccepted(context))
+            }
 
             MealBookerTheme(themePreference = appThemeCode) {
-                MainAppScreen(
-                    onThemeChanged = { newTheme ->
-                        appThemeCode = newTheme
-                    }
-                )
+                if (!termsAccepted) {
+                    com.mealbooker.app.ui.screens.TermsDisclaimerScreen(
+                        initialLang = prefs.appLanguage,
+                        onLanguageSelected = { chosenLang ->
+                            prefs.appLanguage = chosenLang
+                        },
+                        onAgree = { chosenLang ->
+                            prefs.appLanguage = chosenLang
+                            com.mealbooker.app.ui.screens.TermsStore.setAccepted(context)
+                            termsAccepted = true
+                        },
+                        onDisagreeAndClose = {
+                            finishAndRemoveTask()
+                        }
+                    )
+                } else {
+                    MainAppScreen(
+                        onThemeChanged = { newTheme ->
+                            appThemeCode = newTheme
+                        }
+                    )
+                }
             }
         }
     }

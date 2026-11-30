@@ -78,6 +78,7 @@ object ServerChecker {
      */
     suspend fun registerMemberIfNeeded(context: Context) {
         val appCtx = context.applicationContext
+        if (!com.mealbooker.app.ui.screens.TermsStore.isAccepted(appCtx)) return
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_MEMBER_REGISTERED, false)) return
 
