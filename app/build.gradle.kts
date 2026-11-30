@@ -25,8 +25,8 @@ android {
         applicationId = "kurei.mello.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0b"
+        versionCode = 2
+        versionName = "1.0.1b"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
