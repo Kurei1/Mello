@@ -11,6 +11,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Path
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -27,6 +28,7 @@ import com.mealbooker.app.actions.BookingBatch
 import com.mealbooker.app.actions.BookingPlanner
 import com.mealbooker.app.actions.MealKind
 import com.mealbooker.app.data.db.AppDatabase
+import com.mealbooker.app.data.log.MelloLogger
 import com.mealbooker.app.data.model.BookingLog
 import com.mealbooker.app.data.model.DaySchedule
 import com.mealbooker.app.data.pref.SecurePreferences
@@ -1042,6 +1044,9 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
 
         val currentTime = System.currentTimeMillis()
+        if (isExecutingBookingLoop) {
+            return
+        }
         if (currentTime - lastActionTime < ACTION_COOLDOWN) {
             return
         }
@@ -1880,6 +1885,11 @@ class ProgresAccessibilityService : AccessibilityService() {
             scrollAndCollectAllBookings { liveTickets ->
                 val expectedGen = stepGeneration
                 val respectWorker = !(activeSessionToken?.bookAllAvailableDays ?: false)
+                Log.i(TAG, "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
+                MelloLogger.i("Prev", "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
+                liveTickets.forEachIndexed { idx, t ->
+                    Log.i(TAG, "  liveTicket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}' details='${t.details}'")
+                }
                 scope.launch {
                     val prevTickets = database.mealDao().getMirroredTicketsSync()
                     previousMirroredTickets = prevTickets
@@ -1892,6 +1902,13 @@ class ProgresAccessibilityService : AccessibilityService() {
                         liveTickets,
                         respectWorkerOwnership = respectWorker
                     )
+                    Log.i(TAG, "Planned ${plan.size} batch(es) from ${liveTickets.size} live ticket(s)")
+                    MelloLogger.i("Prev", "Planned ${plan.size} batch(es) from ${liveTickets.size} live ticket(s)")
+                    plan.forEachIndexed { idx, b ->
+                        val bMsg = "  batch[$idx]: meal=${b.meal.code} rest='${b.restaurant}' dates=${b.targetDatesIso}"
+                        Log.i(TAG, bMsg)
+                        MelloLogger.i("Prev", bMsg)
+                    }
                     handler.post {
                         if (activeSessionToken == null || stepGeneration != expectedGen) return@post
                         exitMyBookingsSafely(ex, ey) {
@@ -2527,7 +2544,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             // Prefer exact "عرض حجوزاتي" button node if visible, otherwise calibrated coordinate
             val viewBookingsNode = ProgresScreenIntelligence.findBestTargetNode(
                 analysis = analysis,
-                targets = listOf("عرض حجوزاتي", "Voir mes réservations", "View my bookings"),
+                targets = listOf("عرض حجوزاتي", "Voir mes réservations", "View My Reservations", "View my bookings"),
                 preferBottomHalf = true,
                 screenHeight = resources.displayMetrics.heightPixels
             )
@@ -2589,7 +2606,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         collectedTickets: LinkedHashMap<String, BookingLog> = linkedMapOf(),
         lastScreenSnapshot: List<String> = emptyList(),
         unchangedCount: Int = 0,
-        scrollsLeft: Int = 14,
+        scrollsLeft: Int = 22,
         carriedDateHeader: String = "",
         loadingWaitsLeft: Int = 6,
         unknownWaitsLeft: Int = 3,
@@ -2615,7 +2632,6 @@ class ProgresAccessibilityService : AccessibilityService() {
             return
         }
         if (analysis.screen == ProgresScreen.UNKNOWN && isProgresInForeground() && unknownWaitsLeft > 0) {
-            // Flutter ListView can briefly return UNKNOWN during scroll animations; wait and re-check instead of aborting!
             postStep(700L) {
                 scrollAndCollectAllBookings(
                     collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader,
@@ -2625,8 +2641,15 @@ class ProgresAccessibilityService : AccessibilityService() {
             return
         }
         if (analysis.screen != ProgresScreen.MY_BOOKINGS) {
-            Log.w(TAG, "Left MY_BOOKINGS while scrolling (screen=${analysis.screen}); returning collected=${collectedTickets.size}")
-            com.mealbooker.app.data.log.MelloLogger.w("Prev", "Left MY_BOOKINGS (screen=${analysis.screen}), collected=${collectedTickets.size}")
+            Log.w(
+                TAG,
+                "Left MY_BOOKINGS while scrolling (screen=${analysis.screen}, reason=${analysis.confidenceReason}); " +
+                    "collected=${collectedTickets.size}, lines=${analysis.allLines.take(20)}"
+            )
+            MelloLogger.w(
+                "Prev",
+                "Left MY_BOOKINGS (screen=${analysis.screen}, reason=${analysis.confidenceReason}), collected=${collectedTickets.size}"
+            )
             onDone(collectedTickets.values.toList())
             return
         }
@@ -2643,29 +2666,60 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
         if (analysis.isMyBookingsEmptyState && collectedTickets.isEmpty()) {
             Log.d(TAG, "MY_BOOKINGS explicitly shows empty reservations state (0 tickets)")
-            com.mealbooker.app.data.log.MelloLogger.i("Prev", "MY_BOOKINGS empty state (0 tickets)")
+            MelloLogger.i("Prev", "MY_BOOKINGS empty state (0 tickets)")
             onDone(emptyList())
             return
         }
 
         val rawTextLines = collectRawNodeTextLines()
         val currentTexts = if (analysis.allLines.size >= rawTextLines.size) analysis.allLines else rawTextLines
-        Log.i(TAG, "MY_BOOKINGS scroll frame (left=$scrollsLeft, carried='$carriedDateHeader'): ${currentTexts.size} lines (all=${analysis.allLines.size}, raw=${rawTextLines.size}) -> ${currentTexts.take(25)}")
-        val (parsedOnPage, nextCarriedDate) = parseProgresTickets(currentTexts, carriedDateHeader)
-        Log.i(TAG, "MY_BOOKINGS parsed ${parsedOnPage.size} ticket(s) on this frame (nextDate='$nextCarriedDate')")
+        val (cardTickets, foundCardContainer) = parseTicketsFromScrollViewCards(analysis)
+        val (parsedOnPage, nextCarriedDate) = if (foundCardContainer && cardTickets.isNotEmpty()) {
+            val lastCardDate = cardTickets.lastOrNull()?.targetDate ?: carriedDateHeader
+            cardTickets to lastCardDate
+        } else if (!foundCardContainer || currentTexts.any { line -> ticketMealKeywords.any { kw -> line.trim().equals(kw, ignoreCase = true) } }) {
+            parseProgresTickets(currentTexts, carriedDateHeader)
+        } else {
+            emptyList<BookingLog>() to carriedDateHeader
+        }
+
         for (t in parsedOnPage) {
             // Note: PROGRES's UN... string is the student's card ID (shared across all tickets!),
-            // so the true unique key for a reservation is ALWAYS (targetDate, mealKind).
-            val slotKey = "SLOT:${t.targetDate.trim()}|${mealKindOfTicket(t.mealType).code}"
+            // so the true unique key for a reservation is ALWAYS normalized (targetDate, mealKind).
+            val slotKey = ticketSlotKey(t.targetDate, t.mealType)
             val existing = collectedTickets[slotKey]
-            if (existing == null || (existing.restaurant.isBlank() && t.restaurant.isNotBlank())) {
-                collectedTickets[slotKey] = t
+            val existingMissingCode = existing?.details?.startsWith("TICKET:|") == true || existing?.details == "TICKET:"
+            val newHasCode = !t.details.startsWith("TICKET:|") && t.details != "TICKET:"
+            if (existing == null ||
+                (existing.restaurant.isBlank() && t.restaurant.isNotBlank()) ||
+                (existingMissingCode && newHasCode)
+            ) {
+                val mergedRest = t.restaurant.ifBlank { existing?.restaurant.orEmpty() }
+                collectedTickets[slotKey] = if (mergedRest != t.restaurant) t.copy(restaurant = mergedRest) else t
             }
         }
+
+        val scrollableNodeInfo = analysis.nodes
+            .filter { it.isScrollable && it.bounds.height() > 200 }
+            .maxByOrNull { it.area }
+        val scrollBounds = scrollableNodeInfo?.bounds
+        val snapshotTopMin = (scrollBounds?.top ?: 200).coerceAtLeast(200)
+        val scrollPositionFingerprint = analysis.nodes
+            .filter { sn ->
+                sn.bounds.top >= snapshotTopMin &&
+                    sn.className.contains("TextView", ignoreCase = true)
+            }
+            .mapNotNull { sn ->
+                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+                val hasRealGlyph = lbl.any { ch -> ch !in '\uE000'..'\uF8FF' && ch.isLetterOrDigit() }
+                if (!hasRealGlyph) null else "$lbl@${sn.bounds.top / 35}"
+            }
+        val effectiveSnapshot = if (scrollPositionFingerprint.isNotEmpty()) scrollPositionFingerprint else currentTexts
 
         // If the page just opened and no tickets have appeared yet (and it's NOT showing empty state),
         // wait for PROGRES to finish loading the ticket list before concluding or scrolling!
         if (collectedTickets.isEmpty() && !analysis.isMyBookingsEmptyState && loadingWaitsLeft > 0) {
+            Log.i(TAG, "MY_BOOKINGS waiting for initial tickets (waitsLeft=$loadingWaitsLeft, cardContainer=$foundCardContainer)")
             showHud(
                 "انتظار تحميل التذاكر...",
                 "Waiting for tickets to load...",
@@ -2673,19 +2727,30 @@ class ProgresAccessibilityService : AccessibilityService() {
             )
             postStep(1000L) {
                 scrollAndCollectAllBookings(
-                    collectedTickets, currentTexts, 0, scrollsLeft, nextCarriedDate,
+                    collectedTickets, effectiveSnapshot, 0, scrollsLeft, nextCarriedDate,
                     loadingWaitsLeft - 1, unknownWaitsLeft, onDone
                 )
             }
             return
         }
 
-        val sameAsLast = lastScreenSnapshot.isNotEmpty() && currentTexts == lastScreenSnapshot
+        val sameAsLast = lastScreenSnapshot.isNotEmpty() && effectiveSnapshot == lastScreenSnapshot
         val nextUnchanged = if (sameAsLast) unchangedCount + 1 else 0
 
+        val frameMsg = "MY_BOOKINGS frame (left=$scrollsLeft, screen=${analysis.screen}, reason=${analysis.confidenceReason}, " +
+            "cardContainer=$foundCardContainer, frameTickets=${parsedOnPage.size}, totalCollected=${collectedTickets.size}, unchanged=$nextUnchanged)"
+        Log.i(TAG, frameMsg)
+        MelloLogger.i("Prev", frameMsg)
+
         if (scrollsLeft <= 0 || nextUnchanged >= 2) {
-            Log.d(TAG, "Finished scrolling My Bookings: collected ${collectedTickets.size} unique tickets")
-            com.mealbooker.app.data.log.MelloLogger.i("Prev", "Finished MY_BOOKINGS scan: collected=${collectedTickets.size} (scrollsLeft=$scrollsLeft, unchanged=$nextUnchanged)")
+            val finishMsg = "Finished MY_BOOKINGS scan: collected=${collectedTickets.size} (scrollsLeft=$scrollsLeft, unchanged=$nextUnchanged)"
+            Log.i(TAG, finishMsg)
+            MelloLogger.i("Prev", finishMsg)
+            collectedTickets.values.forEachIndexed { idx, t ->
+                val tMsg = "  ticket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}' details='${t.details}'"
+                Log.i(TAG, tMsg)
+                MelloLogger.i("Prev", tMsg)
+            }
             onDone(collectedTickets.values.toList())
             return
         }
@@ -2697,10 +2762,10 @@ class ProgresAccessibilityService : AccessibilityService() {
         )
 
         fun continueAfterScroll() {
-            postStep(1100L) {
+            postStep(850L) {
                 scrollAndCollectAllBookings(
                     collectedTickets = collectedTickets,
-                    lastScreenSnapshot = currentTexts,
+                    lastScreenSnapshot = effectiveSnapshot,
                     unchangedCount = nextUnchanged,
                     scrollsLeft = scrollsLeft - 1,
                     carriedDateHeader = nextCarriedDate,
@@ -2711,43 +2776,62 @@ class ProgresAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Prefer smooth physical swipe on the ticket list; fall back to ACTION_SCROLL_FORWARD if cancelled
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        fun fallbackNodeScroll() {
+            val performed = scrollableNodeInfo?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+            Log.w(TAG, "MY_BOOKINGS fallback ACTION_SCROLL_FORWARD performed=$performed")
+            continueAfterScroll()
+        }
+
+        // Zero-fling controlled drag-and-hold swipe on ScrollView center; fall back to ACTION_SCROLL_FORWARD if cancelled
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val metrics = resources.displayMetrics
-            val cx = metrics.widthPixels * 0.5f
-            val path = Path().apply {
-                moveTo(cx, metrics.heightPixels * 0.80f)
-                lineTo(cx, metrics.heightPixels * 0.22f)
+            val sb = scrollBounds
+            val cx = (sb?.exactCenterX() ?: (metrics.widthPixels * 0.5f))
+                .coerceIn(metrics.widthPixels * 0.35f, metrics.widthPixels * 0.65f)
+            val rawStartY = if (sb != null) minOf((sb.bottom - 380).toFloat(), metrics.heightPixels * 0.75f) else metrics.heightPixels * 0.75f
+            val rawEndY = if (sb != null) maxOf((sb.top + 220).toFloat(), metrics.heightPixels * 0.30f) else metrics.heightPixels * 0.30f
+            val startY = rawStartY.coerceIn(metrics.heightPixels * 0.50f, metrics.heightPixels * 0.80f)
+            val endY = rawEndY.coerceIn(metrics.heightPixels * 0.20f, startY - 250f)
+
+            val dragPath = Path().apply {
+                moveTo(cx, startY)
+                lineTo(cx, endY)
             }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 500L))
+            val dragStroke = GestureDescription.StrokeDescription(dragPath, 0L, 460L, true)
+            val dragGesture = GestureDescription.Builder()
+                .addStroke(dragStroke)
                 .build()
-            val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
+            val dispatched = dispatchGesture(dragGesture, object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
-                    continueAfterScroll()
+                    val holdPath = Path().apply {
+                        moveTo(cx, endY)
+                        lineTo(cx, endY - 1f)
+                    }
+                    val holdStroke = dragStroke.continueStroke(holdPath, 0L, 140L, false)
+                    val holdGesture = GestureDescription.Builder()
+                        .addStroke(holdStroke)
+                        .build()
+                    val holdDispatched = dispatchGesture(holdGesture, object : GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) {
+                            continueAfterScroll()
+                        }
+                        override fun onCancelled(gestureDescription: GestureDescription?) {
+                            continueAfterScroll()
+                        }
+                    }, null)
+                    if (!holdDispatched) {
+                        continueAfterScroll()
+                    }
                 }
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    // Never abort early on a cancelled gesture — fall back to ACTION_SCROLL_FORWARD!
-                    val scrollable = analysis.nodes
-                        .filter { it.isScrollable && it.bounds.height() > 200 }
-                        .maxByOrNull { it.area }
-                    scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    continueAfterScroll()
+                    fallbackNodeScroll()
                 }
             }, null)
             if (!dispatched) {
-                val scrollable = analysis.nodes
-                    .filter { it.isScrollable && it.bounds.height() > 200 }
-                    .maxByOrNull { it.area }
-                scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                continueAfterScroll()
+                fallbackNodeScroll()
             }
         } else {
-            val scrollable = analysis.nodes
-                .filter { it.isScrollable && it.bounds.height() > 200 }
-                .maxByOrNull { it.area }
-            scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-            continueAfterScroll()
+            fallbackNodeScroll()
         }
     }
 
@@ -2932,67 +3016,180 @@ class ProgresAccessibilityService : AccessibilityService() {
         return out
     }
 
+    private val ticketMealKeywords = listOf(
+        "فطور الصباح", "فطور", "الغداء", "غداء", "الغذاء", "غذاء", "العشاء", "عشاء",
+        "Petit-déjeuner", "Petit déjeuner", "Déjeuner", "Dîner",
+        "Breakfast", "Lunch", "Dinner"
+    )
+    private val ticketArDaysNormalized = listOf("احد", "اثنين", "ثلاثاء", "اربعاء", "خميس", "جمعة", "سبت")
+    private val ticketMonthsNormalized = listOf(
+        "جانفي", "يناير", "فيفري", "فبراير", "مارس", "افريل", "ابريل", "ماي", "مايو",
+        "جوان", "يونيو", "جويلية", "يوليو", "اوت", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر",
+        "janvier", "février", "fevrier", "janv", "févr", "fevr", "mars", "avril", "mai", "juin",
+        "juillet", "juil", "août", "aout", "septembre", "sept", "octobre", "novembre", "décembre", "decembre", "déc",
+        "january", "february", "march", "april", "may", "june", "july", "august",
+        "september", "october", "november", "december"
+    )
+    private val ticketAbbrevMonthRegex = Regex("""\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|avr)\b""")
+    private val ticketFrEnDays = listOf(
+        "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi",
+        "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
+    )
+    private val ticketConfirmedWords = listOf("مؤكد", "Confirmé", "Confirmed")
+
+    private fun normalizeTicketAr(s: String): String = BookingPlanner.normalizeDigits(s)
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .lowercase(Locale.ROOT)
+
+    private fun isTicketDateHeader(s: String): Boolean {
+        val norm = normalizeTicketAr(s)
+        if (!norm.any { it.isDigit() }) return false
+        return ticketArDaysNormalized.any { norm.contains(it) } ||
+            ticketMonthsNormalized.any { norm.contains(it) } ||
+            ticketAbbrevMonthRegex.containsMatchIn(norm) ||
+            ticketFrEnDays.any { norm.contains(it) } ||
+            Regex("""\b\d{4}-\d{2}-\d{2}\b""").containsMatchIn(norm)
+    }
+
+    private fun ticketSlotKey(targetDate: String, mealType: String): String {
+        val normDate = BookingPlanner.normalizeDigits(targetDate)
+            .replace('أ', 'ا')
+            .replace('إ', 'ا')
+            .replace('آ', 'ا')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return "SLOT:$normDate|${mealKindOfTicket(mealType).code}"
+    }
+
+    private fun collectCardLeafTexts(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int = 0) {
+        if (depth > 25) return
+        val resId = node.viewIdResourceName.orEmpty()
+        if (resId.endsWith("iconIcon")) return
+        val cls = node.className?.toString().orEmpty()
+        val txt = node.text?.toString()?.trim().orEmpty()
+        if (cls.contains("TextView", ignoreCase = true) && txt.isNotBlank() && txt != "•") {
+            for (part in txt.split('\n', '\r')) {
+                val p = part.trim()
+                if (p.isNotBlank() && p != "•" && p.any { ch -> ch !in '\uE000'..'\uF8FF' && ch.isLetterOrDigit() }) {
+                    out.add(p)
+                }
+            }
+        }
+        val count = node.childCount
+        for (i in 0 until count) {
+            val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+            collectCardLeafTexts(child, out, depth + 1)
+        }
+    }
+
+    private fun parseTicketsFromScrollViewCards(analysis: ScreenAnalysis): Pair<List<BookingLog>, Boolean> {
+        val scrollContainer = analysis.nodes
+            .filter { it.isScrollable && it.bounds.height() > 200 && it.className.contains("ScrollView", ignoreCase = true) }
+            .maxByOrNull { it.area }
+            ?: analysis.nodes
+                .filter { it.isScrollable && it.bounds.height() > 200 }
+                .maxByOrNull { it.area }
+        val scrollNode = scrollContainer?.node ?: return emptyList<BookingLog>() to false
+        val container = if (scrollNode.childCount == 1) {
+            try { scrollNode.getChild(0) } catch (_: Exception) { null } ?: scrollNode
+        } else {
+            scrollNode
+        }
+        val childCount = container.childCount
+        if (childCount <= 0) return emptyList<BookingLog>() to false
+
+        val tickets = mutableListOf<BookingLog>()
+        val seenKeys = mutableSetOf<String>()
+        for (i in 0 until childCount) {
+            val cardNode = try { container.getChild(i) } catch (_: Exception) { null } ?: continue
+            val leaves = ArrayList<String>(12)
+            collectCardLeafTexts(cardNode, leaves)
+            if (leaves.isEmpty()) continue
+
+            val dateIdx = leaves.indexOfFirst { isTicketDateHeader(it) }
+            val mealIdx = leaves.indexOfFirst { l ->
+                ticketMealKeywords.any { kw -> l.trim().equals(kw, ignoreCase = true) }
+            }
+            // Skip partial cards whose date header or meal badge is clipped off-screen;
+            // overlapping scrolls capture every card in full on the adjacent frame.
+            if (dateIdx < 0 || mealIdx < 0) continue
+
+            val rawDateLine = leaves[dateIdx].trim()
+            val dateLine = rawDateLine.substringBefore("•").trim()
+            val mealLine = leaves[mealIdx].trim()
+            val code = leaves.firstOrNull {
+                val t = it.trim()
+                t.startsWith("UN") && t.length >= 10
+            }?.trim() ?: ""
+            val directorate = leaves.firstOrNull {
+                it.startsWith("مديرية") || it.contains("الخدمات الجامعية") ||
+                    it.startsWith("ديوان") ||
+                    it.contains("Direction des", ignoreCase = true) ||
+                    it.contains("Directorate", ignoreCase = true)
+            }?.trim() ?: ""
+
+            fun isRestaurantCandidate(cand: String): Boolean {
+                val t = cand.trim()
+                return t != rawDateLine &&
+                    t != dateLine &&
+                    t != mealLine &&
+                    t != code &&
+                    t != directorate &&
+                    !isTicketDateHeader(t) &&
+                    ticketConfirmedWords.none { t.equals(it, ignoreCase = true) } &&
+                    t.length > 2
+            }
+
+            val afterMeal = if (mealIdx + 1 < leaves.size) leaves.subList(mealIdx + 1, leaves.size) else emptyList()
+            val restaurant = afterMeal.firstOrNull { isRestaurantCandidate(it) }?.trim()
+                ?: leaves.firstOrNull { isRestaurantCandidate(it) }?.trim()
+                ?: ""
+
+            val slotKey = ticketSlotKey(dateLine, mealLine)
+            if (seenKeys.add(slotKey)) {
+                tickets.add(
+                    BookingLog(
+                        targetDate = dateLine,
+                        mealType = mealLine,
+                        restaurant = restaurant.ifBlank { prefs.defaultRestaurant },
+                        status = "SUCCESS",
+                        details = "TICKET:$code|$directorate"
+                    )
+                )
+            }
+        }
+        return tickets to true
+    }
+
     private fun parseProgresTickets(
         lines: List<String>,
         initialDateHeader: String = ""
     ): Pair<List<BookingLog>, String> {
         val tickets = mutableListOf<BookingLog>()
-        val mealKeywords = listOf(
-            "فطور الصباح", "فطور", "الغداء", "غداء", "الغذاء", "غذاء", "العشاء", "عشاء",
-            "Petit-déjeuner", "Petit déjeuner", "Déjeuner", "Dîner",
-            "Breakfast", "Lunch", "Dinner"
-        )
-        val normalizedArDays = listOf("احد", "اثنين", "ثلاثاء", "اربعاء", "خميس", "جمعة", "سبت")
-        val normalizedMonths = listOf(
-            "جانفي", "يناير", "فيفري", "فبراير", "مارس", "افريل", "ابريل", "ماي", "مايو",
-            "جوان", "يونيو", "جويلية", "يوليو", "اوت", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر",
-            "janvier", "février", "fevrier", "mars", "avril", "mai", "juin", "juillet", "août", "aout",
-            "septembre", "octobre", "novembre", "décembre", "decembre",
-            "january", "february", "march", "april", "may", "june", "july", "august",
-            "september", "october", "november", "december"
-        )
-        val frEnDays = listOf(
-            "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi",
-            "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
-        )
-        val confirmedWords = listOf("مؤكد", "Confirmé", "Confirmed")
         var currentDate = initialDateHeader
         val seenKeys = mutableSetOf<String>()
-
-        fun normalizeAr(s: String): String = s
-            .replace('أ', 'ا')
-            .replace('إ', 'ا')
-            .replace('آ', 'ا')
-            .lowercase(Locale.ROOT)
-
-        fun isDateHeader(s: String): Boolean {
-            if (!s.any { it.isDigit() }) return false
-            val norm = normalizeAr(s)
-            return normalizedArDays.any { norm.contains(it) } ||
-                normalizedMonths.any { norm.contains(it) } ||
-                frEnDays.any { norm.contains(it) } ||
-                Regex("""\b\d{4}-\d{2}-\d{2}\b""").containsMatchIn(norm)
-        }
 
         var i = 0
         while (i < lines.size) {
             val line = lines[i].trim()
 
             // Date header like "الخميس 19 نوفمبر" or "Jeudi 19 novembre" or "2026-11-29"
-            if (isDateHeader(line)) {
+            if (isTicketDateHeader(line)) {
                 currentDate = line.substringBefore("•").trim()
                 i++
                 continue
             }
 
-            val matchedMeal = mealKeywords.firstOrNull { kw -> line.equals(kw, ignoreCase = true) }
+            val matchedMeal = ticketMealKeywords.firstOrNull { kw -> line.equals(kw, ignoreCase = true) }
             if (matchedMeal != null) {
                 val mealName = line
                 val windowSlice = lines.subList(i + 1, minOf(i + 8, lines.size))
                 // Stop window at next meal or next date header so adjacent tickets never bleed into each other!
                 val boundedSlice = windowSlice.takeWhile { cand ->
                     val cTrim = cand.trim()
-                    !isDateHeader(cTrim) && mealKeywords.none { kw -> cTrim.equals(kw, ignoreCase = true) }
+                    !isTicketDateHeader(cTrim) && ticketMealKeywords.none { kw -> cTrim.equals(kw, ignoreCase = true) }
                 }
                 val code = boundedSlice.firstOrNull { it.startsWith("UN") && it.length >= 10 } ?: ""
                 val directorate = boundedSlice.firstOrNull {
@@ -3002,12 +3199,12 @@ class ProgresAccessibilityService : AccessibilityService() {
                 val restaurant = boundedSlice.firstOrNull { candidate ->
                     candidate != code &&
                         candidate != directorate &&
-                        confirmedWords.none { candidate.equals(it, ignoreCase = true) } &&
+                        ticketConfirmedWords.none { candidate.equals(it, ignoreCase = true) } &&
                         candidate.length > 2
                 } ?: ""
 
                 val dateLabel = currentDate.ifBlank { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-                val dedupKey = "SLOT:$dateLabel|${mealKindOfTicket(mealName).code}"
+                val dedupKey = ticketSlotKey(dateLabel, mealName)
                 if (seenKeys.add(dedupKey)) {
                     tickets.add(
                         BookingLog(

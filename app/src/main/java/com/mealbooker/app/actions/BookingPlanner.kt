@@ -3,8 +3,10 @@ package com.mealbooker.app.actions
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import com.mealbooker.app.Constants
 import com.mealbooker.app.data.db.AppDatabase
+import com.mealbooker.app.data.log.MelloLogger
 import com.mealbooker.app.data.model.BookingLog
 import com.mealbooker.app.data.model.DaySchedule
 import com.mealbooker.app.data.pref.SecurePreferences
@@ -46,21 +48,39 @@ object BookingPlanner {
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     private val ARABIC_MONTHS = mapOf(
-        "جانفي" to 1, "يناير" to 1, "janvier" to 1, "january" to 1,
-        "فيفري" to 2, "فبراير" to 2, "février" to 2, "fevrier" to 2, "february" to 2,
+        "جانفي" to 1, "يناير" to 1, "janvier" to 1, "janv" to 1, "january" to 1,
+        "فيفري" to 2, "فبراير" to 2, "février" to 2, "fevrier" to 2, "févr" to 2, "fevr" to 2, "february" to 2,
         "مارس" to 3, "mars" to 3, "march" to 3,
         "افريل" to 4, "ابريل" to 4, "avril" to 4, "april" to 4,
         "ماي" to 5, "مايو" to 5, "mai" to 5, "may" to 5,
         "جوان" to 6, "يونيو" to 6, "juin" to 6, "june" to 6,
-        "جويلية" to 7, "يوليو" to 7, "juillet" to 7, "july" to 7,
+        "جويلية" to 7, "يوليو" to 7, "juillet" to 7, "juil" to 7, "july" to 7,
         "اوت" to 8, "اغسطس" to 8, "août" to 8, "aout" to 8, "august" to 8,
-        "سبتمبر" to 9, "septembre" to 9, "september" to 9,
-        "اكتوبر" to 10, "octobre" to 10, "october" to 10,
+        "سبتمبر" to 9, "septembre" to 9, "sept" to 9, "september" to 9,
+        "اكتوبر" to 10, "أكتوبر" to 10, "octobre" to 10, "october" to 10,
         "نوفمبر" to 11, "novembre" to 11, "november" to 11,
-        "ديسمبر" to 12, "décembre" to 12, "decembre" to 12, "december" to 12
+        "ديسمبر" to 12, "décembre" to 12, "decembre" to 12, "déc" to 12, "december" to 12
     )
 
-    private fun normalizeDateText(s: String): String = s
+    private val ABBREV_MONTHS = mapOf(
+        "jan" to 1, "feb" to 2, "mar" to 3, "apr" to 4, "avr" to 4,
+        "may" to 5, "jun" to 6, "jul" to 7, "aug" to 8, "sep" to 9,
+        "oct" to 10, "nov" to 11, "dec" to 12
+    )
+
+    fun normalizeDigits(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (ch in s) {
+            when (ch) {
+                in '٠'..'٩' -> sb.append(('0'.code + (ch - '٠')).toChar())
+                in '۰'..'۹' -> sb.append(('0'.code + (ch - '۰')).toChar())
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun normalizeDateText(s: String): String = normalizeDigits(s)
         .replace('أ', 'ا')
         .replace('إ', 'ا')
         .replace('آ', 'ا')
@@ -71,6 +91,8 @@ object BookingPlanner {
         .replace('إ', 'ا')
         .replace('آ', 'ا')
         .replace('ة', 'ه')
+        .replace('ى', 'ي')
+        .replace(Regex("[-،,._•/]+"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
         .lowercase(Locale.ROOT)
@@ -83,11 +105,14 @@ object BookingPlanner {
     }
 
     fun ticketMatchesDate(rawDate: String, dateIso: String, dayOfMonth: Int, month1Based: Int): Boolean {
-        if (rawDate.contains(dateIso)) return true
         val norm = normalizeDateText(rawDate)
+        if (norm.contains(dateIso)) return true
         val dayMatch = Regex("""\b0?$dayOfMonth\b""").containsMatchIn(norm)
         if (!dayMatch) return false
         val parsedMonth = ARABIC_MONTHS.entries.firstOrNull { norm.contains(it.key) }?.value
+            ?: ABBREV_MONTHS.entries.firstOrNull {
+                Regex("""\b${Regex.escape(it.key)}\.?""").containsMatchIn(norm)
+            }?.value
         return parsedMonth == null || parsedMonth == month1Based
     }
 
@@ -126,15 +151,14 @@ object BookingPlanner {
             val dayLogs = recentLogs.filter { ticketMatchesDate(it.targetDate, dateIso, dom, month1Based) }
             val bookedRestaurantsByMeal = mutableMapOf<MealKind, String>()
             for (log in dayLogs) {
-                val mt = log.mealType.lowercase()
-                if (mt.contains("breakfast") || log.mealType.contains("فطور") || mt.contains("petit")) {
-                    bookedRestaurantsByMeal[MealKind.BREAKFAST] = log.restaurant
-                }
-                if (mt.contains("lunch") || log.mealType.contains("غداء") || mt.contains("déjeuner")) {
-                    bookedRestaurantsByMeal[MealKind.LUNCH] = log.restaurant
-                }
-                if (mt.contains("dinner") || log.mealType.contains("عشاء") || mt.contains("dîner")) {
-                    bookedRestaurantsByMeal[MealKind.DINNER] = log.restaurant
+                val mt = log.mealType.trim().lowercase(Locale.ROOT)
+                when {
+                    mt.contains("breakfast") || mt.contains("فطور") || mt.contains("petit") ->
+                        bookedRestaurantsByMeal[MealKind.BREAKFAST] = log.restaurant
+                    mt.contains("dinner") || mt.contains("عشاء") || mt.contains("dîner") || mt.contains("diner") ->
+                        bookedRestaurantsByMeal[MealKind.DINNER] = log.restaurant
+                    mt.contains("lunch") || mt.contains("غداء") || mt.contains("غذاء") || mt.contains("déjeuner") || mt.contains("dejeuner") ->
+                        bookedRestaurantsByMeal[MealKind.LUNCH] = log.restaurant
                 }
             }
 
@@ -162,6 +186,9 @@ object BookingPlanner {
                     if (desiredRestaurant.isNotBlank() && existingRest.isNotBlank() &&
                         !restaurantsMatch(existingRest, desiredRestaurant)
                     ) {
+                        val mismatchMsg = "date=$dateIso meal=${meal.code} mismatch existing='$existingRest' vs desired='$desiredRestaurant'"
+                        Log.i("BookingPlanner", mismatchMsg)
+                        MelloLogger.i("Planner", mismatchMsg)
                         // Restaurant changed in Mello vs Prev -> rebook to update it!
                         pending.add(meal)
                     } else {
@@ -169,6 +196,10 @@ object BookingPlanner {
                     }
                 }
             }
+
+            val summaryMsg = "date=$dateIso liveOverride=${liveTicketsOverride != null} matchedTickets=${dayLogs.size} booked=${booked.map { it.code }} pending=${pending.map { it.code }}"
+            Log.i("BookingPlanner", summaryMsg)
+            MelloLogger.i("Planner", summaryMsg)
 
             result.add(
                 BookableDayInfo(

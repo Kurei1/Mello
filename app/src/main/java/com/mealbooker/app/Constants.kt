@@ -14,11 +14,11 @@ object Constants {
         "Later", "Skip", "Not now", "Cancel",
         "Plus tard", "Passer", "Ignorer", "Pas maintenant"
     )
-    val SERVICES_CARD_TEXTS = listOf("خدمات جامعية", "الخدمات الجامعية", "الخدمات", "Services", "Services universitaires")
+    val SERVICES_CARD_TEXTS = listOf("خدمات جامعية", "Services universitaires", "University Services", "University services")
     val MEALS_CARD_TEXTS = listOf("الإطعام", "الاطعام", "Restauration", "Meals", "Catering")
     val RESTAURANT_TEXTS = listOf("اختر مطعم", "اختر مطعماً", "Choose restaurant", "Choisir un restaurant", "المطعم", "مطعم", "Restaurant")
     val CONFIRM_TEXTS = listOf("تأكيد", "تأكيد الحجز", "Confirm", "Valider", "Confirmer")
-    val MY_BOOKINGS_TEXTS = listOf("عرض حجوزاتي", "حجوزاتي", "Mes réservations", "My bookings")
+    val MY_BOOKINGS_TEXTS = listOf("عرض حجوزاتي", "حجوزاتي", "Voir mes réservations", "Mes réservations", "View My Reservations", "My Reservations", "View my bookings", "My bookings")
     val BOOKING_PAGE_TEXTS = listOf("اختر تاريخاً", "اختر تاريخا", "الوجبة", "Choix de date", "Repas", "Meals")
     val APP_LOCK_TEXTS = listOf(
         "التطبيق مقفل", "افتح القفل", "إعادة المحاولة",
@@ -30,7 +30,7 @@ object Constants {
         "Log in with password", "Login with password", "Use password",
         "Se connecter avec mot de passe", "Mot de passe"
     )
-    val MY_BOOKINGS_PAGE_TEXTS = listOf("حجوزاتي", "مؤكد", "Mes réservations", "My bookings", "Confirmed")
+    val MY_BOOKINGS_PAGE_TEXTS = listOf("حجوزاتي", "مؤكد", "Mes réservations", "My Reservations", "My bookings", "Confirmed", "Confirmé")
 
     // Legacy single constants for fallback
     const val TXT_LOGIN_TITLE = "بوابة الطالب"

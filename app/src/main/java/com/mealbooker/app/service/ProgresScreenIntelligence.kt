@@ -142,20 +142,42 @@ object ProgresScreenIntelligence {
     private val TICKET_DETAIL_MARKERS = listOf(
         "رمز الاستجابة", "QR Code", "تفاصيل التذكرة"
     )
+    private val PORTAL_HOME_CARD_EXACT_TITLES = listOf(
+        "خدمات جامعية", "Services universitaires", "University Services", "University services"
+    )
+    private val PORTAL_HOME_CARD_SUBTITLES = listOf(
+        "الوصول إلى جميع الخدمات الجامعية",
+        "Access all university services",
+        "Accéder à tous les services universitaires"
+    )
+    private val MY_BOOKINGS_HEADER_TITLES = listOf(
+        "حجوزاتي", "Mes réservations", "Mes reservations", "My Reservations", "My bookings"
+    )
+    private val VIEW_MY_BOOKINGS_BUTTON_TEXTS = listOf(
+        "عرض حجوزاتي", "Voir mes réservations", "View My Reservations", "View my bookings"
+    )
 
     fun analyze(
         primaryRoot: AccessibilityNodeInfo?,
         windows: List<AccessibilityWindowInfo> = emptyList()
     ): ScreenAnalysis {
         val roots = LinkedHashSet<AccessibilityNodeInfo>()
-        for (w in windows) {
-            val r = w.root ?: continue
-            if (r.packageName?.toString() == Constants.TARGET_PACKAGE) {
-                roots.add(r)
-            }
-        }
+        var useOnlyPrimaryRoot = false
         if (primaryRoot != null && primaryRoot.packageName?.toString() == Constants.TARGET_PACKAGE) {
+            val primaryBounds = Rect()
+            primaryRoot.getBoundsInScreen(primaryBounds)
+            if (primaryBounds.width() >= 600 && primaryBounds.height() >= 1200) {
+                useOnlyPrimaryRoot = true
+            }
             roots.add(primaryRoot)
+        }
+        if (!useOnlyPrimaryRoot) {
+            for (w in windows) {
+                val r = w.root ?: continue
+                if (r.packageName?.toString() == Constants.TARGET_PACKAGE) {
+                    roots.add(r)
+                }
+            }
         }
 
         if (roots.isEmpty()) {
@@ -286,7 +308,7 @@ object ProgresScreenIntelligence {
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
                 Constants.CONFIRM_TEXTS.any { c -> lbl.equals(c, ignoreCase = true) }
             }
-        val hasViewMyBookingsBtn = hasAnySubstr(listOf("عرض حجوزاتي", "Voir mes réservations", "View my bookings"))
+        val hasViewMyBookingsBtn = hasAnySubstr(VIEW_MY_BOOKINGS_BUTTON_TEXTS)
 
         val hasBookingForm = hasChooseDate || (hasMealSection && hasConfirmBtn) || (hasChooseDate && hasViewMyBookingsBtn)
 
@@ -296,15 +318,27 @@ object ProgresScreenIntelligence {
         // Header "حجوزاتي" WITHOUT "عرض حجوزاتي" (since "عرض حجوزاتي" is the button on BOOKING_PAGE!)
         val hasStandaloneMyBookingsTitle = allLines.any { line ->
             val trimmed = line.trim()
-            (trimmed == "حجوزاتي" || trimmed.equals("Mes réservations", ignoreCase = true) || trimmed.equals("My bookings", ignoreCase = true))
+            MY_BOOKINGS_HEADER_TITLES.any { title -> trimmed.equals(title, ignoreCase = true) }
         }
         val isTicketDetailOpen = !hasStandaloneMyBookingsTitle &&
             hasAnySubstr(TICKET_DETAIL_MARKERS) &&
             (hasTicketCode || hasConfirmedBadge)
 
+        // Portal Home guard: MY_BOOKINGS NEVER shows the Portal Home services card or bottom tab bar.
+        // Never use bare substring "الخدمات الجامعية" / "Services" because ticket directorate lines contain it!
+        val hasBottomTabBar = hasAnyExact(listOf("الرئيسية", "Home", "Accueil")) &&
+            hasAnyExact(listOf("بطاقتي", "بطاقاتي", "My Card", "My Cards", "Ma carte", "Mes cartes", "حسابي", "Profile", "My Profile", "Profil", "Mon Profil", "Mon Profile"))
+        val hasPortalHomeCard = hasAnyExact(PORTAL_HOME_CARD_EXACT_TITLES) || hasAnySubstr(PORTAL_HOME_CARD_SUBTITLES)
+        val hasPortalHomeMarkers = hasBottomTabBar || hasPortalHomeCard
+
+        val hasTopMyBookingsHeader = scannedNodes.any { sn ->
+            val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+            MY_BOOKINGS_HEADER_TITLES.any { title -> lbl.equals(title, ignoreCase = true) } &&
+                sn.bounds.top in 0..450
+        }
+
         // Restaurant dropdown/sheet open detection:
-        // Either "لا توجد بيانات" / "No data found" is visible, OR multiple residence/restaurant items are visible
-        // while the underlying booking form is obscured or accompanied by a scrollable list.
+        // Only evaluate when NOT clearly inside MY_BOOKINGS (since ticket cards also show residence names!)
         val hasNoDataList = hasAnySubstr(NO_DATA_LIST_TEXTS)
         val restaurantItemLikes = allLines.count { line ->
             line.contains("الإقامة الجامعية") || line.contains("الاقامة الجامعية") ||
@@ -312,13 +346,9 @@ object ProgresScreenIntelligence {
                 line.contains("Résidence universitaire", ignoreCase = true) ||
                 line.contains("Restaurant universitaire", ignoreCase = true)
         }
-        val isRestaurantPickerOpen = hasNoDataList || restaurantItemLikes >= 2
-
-        // Portal Home guard: MY_BOOKINGS NEVER shows the "خدمات جامعية" card or the bottom tab bar ("الرئيسية" + "بطاقتي").
-        // PROGRES's Portal Home has a 10-second rotating carousel that can briefly contain "مؤكد" / UN-codes / empty-state text!
-        val hasPortalHomeMarkers = hasAnySubstr(Constants.SERVICES_CARD_TEXTS) ||
-            (hasAnyExact(listOf("الرئيسية", "Home", "Accueil")) &&
-                hasAnyExact(listOf("بطاقتي", "My Card", "Ma carte", "حسابي", "Profile", "Profil")))
+        val isLikelyMyBookings = !hasPortalHomeMarkers &&
+            (hasStandaloneMyBookingsTitle || hasTopMyBookingsHeader || hasTicketCode || hasConfirmedBadge || isEmptyBookings)
+        val isRestaurantPickerOpen = !isLikelyMyBookings && (hasNoDataList || restaurantItemLikes >= 2)
 
         // Check MY_BOOKINGS first when booking form & portal home are NOT present
         if (!hasPortalHomeMarkers && !hasBookingForm && (hasStandaloneMyBookingsTitle || hasTicketCode || hasConfirmedBadge || isEmptyBookings)) {
@@ -334,13 +364,7 @@ object ProgresScreenIntelligence {
                 confidenceReason = "my_bookings_dedicated"
             )
         }
-        // In Flutter, pushing MY_BOOKINGS route sometimes leaves previous route nodes in semantics tree briefly,
-        // so if we see real UN ticket codes or empty-bookings message or standalone "حجوزاتي" header at top of screen, MY_BOOKINGS wins!
-        val hasTopMyBookingsHeader = scannedNodes.any { sn ->
-            val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
-            (lbl == "حجوزاتي" || lbl.equals("Mes réservations", ignoreCase = true) || lbl.equals("My bookings", ignoreCase = true)) &&
-                sn.bounds.top in 0..450
-        }
+        // If we see real UN ticket codes, empty-bookings message, or standalone top "حجوزاتي" header, MY_BOOKINGS wins!
         if (!hasPortalHomeMarkers && (hasTicketCode || isEmptyBookings || hasTopMyBookingsHeader)) {
             return ScreenAnalysis(
                 screen = ProgresScreen.MY_BOOKINGS,
@@ -382,7 +406,7 @@ object ProgresScreenIntelligence {
         }
 
         // 7. Portal Home ("خدمات جامعية")
-        if (hasAnySubstr(Constants.SERVICES_CARD_TEXTS)) {
+        if (hasPortalHomeCard) {
             return ScreenAnalysis(
                 screen = ProgresScreen.PORTAL_HOME,
                 popupKind = popupKind,
