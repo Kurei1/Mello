@@ -343,6 +343,11 @@ fun MainAppScreen(
                                     settingsPage = SettingsPage.Scheduler
                                     scope.launch { pagerState.scrollToPage(2) }
                                 },
+                                onNavigateCredentials = {
+                                    openedSubPageFromHome = true
+                                    settingsPage = SettingsPage.Credentials
+                                    scope.launch { pagerState.scrollToPage(2) }
+                                },
                                 onOfflineBookAttempt = {
                                     offlineToastTrigger++
                                 }

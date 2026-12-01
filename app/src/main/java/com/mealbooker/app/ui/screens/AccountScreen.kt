@@ -545,6 +545,7 @@ fun AccountScreen(
                                 onClick = {
                                     if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
                                         Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
+                                        onPageChange(SettingsPage.Credentials)
                                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                         Toast.makeText(context, strings.permissionOverlayRequired, Toast.LENGTH_LONG).show()
                                         context.startActivity(
@@ -579,6 +580,7 @@ fun AccountScreen(
                                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                     } else if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
                                         Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
+                                        onPageChange(SettingsPage.Credentials)
                                     } else {
                                         Toast.makeText(context, strings.testCalibrationStartedToast, Toast.LENGTH_LONG).show()
                                         BookingScheduler.triggerDryRunTest(context)

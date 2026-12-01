@@ -67,6 +67,7 @@ fun AgendaScreen(
     onOpenNotificationsBell: () -> Unit = {},
     onNavigateAppAccess: () -> Unit,
     onNavigateScheduler: () -> Unit,
+    onNavigateCredentials: () -> Unit = {},
     onOfflineBookAttempt: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -337,6 +338,7 @@ fun AgendaScreen(
                         onClick = {
                             if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
                                 Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
+                                onNavigateCredentials()
                             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                 Toast.makeText(context, strings.permissionOverlayRequired, Toast.LENGTH_LONG).show()
                                 val intent = Intent(
