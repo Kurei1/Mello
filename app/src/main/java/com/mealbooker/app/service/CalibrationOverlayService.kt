@@ -816,21 +816,29 @@ class CalibrationOverlayService : Service() {
      * covers the active PROGRES buttons on any phone resolution:
      * - APP_LOCKED / LOGIN: top (yRatio = 0.08) — keeps password fields & Login button 100% clear
      * - TWO_FA: middle (yRatio = 0.583) — sits cleanly above "لاحقاً"
+     * - PORTAL_HOME: bottom-most (over the bottom nav bar, cleanly under the "خدمات جامعية" card)
      * - All other pages: bottom (yRatio = 0.875) — cleanly docked at bottom
      */
     private fun applyAdaptivePanelPosition(screen: ProgresScreen) {
         if (lastPositionedScreen == screen) return
         lastPositionedScreen = screen
         val dm = resources.displayMetrics
+        val fullHeight = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds.height()
+        } else {
+            dm.heightPixels
+        }
         val targetYRatio = when (screen) {
             ProgresScreen.APP_LOCKED, ProgresScreen.LOGIN -> 0.08f
             ProgresScreen.TWO_FA -> 0.583f
+            ProgresScreen.PORTAL_HOME -> 1.0f
             else -> 0.875f
         }
         val estPanelH = panelView.height.takeIf { it > 0 } ?: (132f * dm.density).toInt()
-        val maxY = (dm.heightPixels - estPanelH - (18f * dm.density).toInt()).coerceAtLeast(40)
+        val bottomPadDp = if (screen == ProgresScreen.PORTAL_HOME) 12f else 18f
+        val maxY = (fullHeight - estPanelH - (bottomPadDp * dm.density).toInt()).coerceAtLeast(40)
         panelParams.x = ((dm.widthPixels - panelParams.width) / 2).coerceAtLeast(8)
-        panelParams.y = (dm.heightPixels * targetYRatio).toInt().coerceIn(40, maxY)
+        panelParams.y = (fullHeight * targetYRatio).toInt().coerceIn(40, maxY)
         try {
             windowManager.updateViewLayout(panelView, panelParams)
         } catch (_: Exception) {}
