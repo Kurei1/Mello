@@ -2589,12 +2589,14 @@ class ProgresAccessibilityService : AccessibilityService() {
         collectedTickets: LinkedHashMap<String, BookingLog> = linkedMapOf(),
         lastScreenSnapshot: List<String> = emptyList(),
         unchangedCount: Int = 0,
-        scrollsLeft: Int = 8,
+        scrollsLeft: Int = 14,
         carriedDateHeader: String = "",
+        loadingWaitsLeft: Int = 6,
+        unknownWaitsLeft: Int = 3,
         onDone: (List<BookingLog>) -> Unit
     ) {
         val analysis = analyzeCurrentScreen()
-        if (analysis.screen == ProgresScreen.NOT_IN_PROGRES) {
+        if (analysis.screen == ProgresScreen.NOT_IN_PROGRES && !isProgresInForeground()) {
             if (activeSessionToken != null && !CalibrationOverlayService.isRecordingActive) {
                 Log.w(TAG, "PROGRES closed while reading My Bookings; triggering self-heal relaunch!")
                 recoverAndResumeProgres("scrolling_my_bookings_closed")
@@ -2603,16 +2605,28 @@ class ProgresAccessibilityService : AccessibilityService() {
             }
             return
         }
-        if (analysis.screen == ProgresScreen.LOADING) {
-            postStep(800L) {
+        if (analysis.screen == ProgresScreen.LOADING || (analysis.progressBarCount > 0 && loadingWaitsLeft > 0)) {
+            postStep(900L) {
                 scrollAndCollectAllBookings(
-                    collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader, onDone
+                    collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader,
+                    loadingWaitsLeft - 1, unknownWaitsLeft, onDone
+                )
+            }
+            return
+        }
+        if (analysis.screen == ProgresScreen.UNKNOWN && isProgresInForeground() && unknownWaitsLeft > 0) {
+            // Flutter ListView can briefly return UNKNOWN during scroll animations; wait and re-check instead of aborting!
+            postStep(700L) {
+                scrollAndCollectAllBookings(
+                    collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader,
+                    loadingWaitsLeft, unknownWaitsLeft - 1, onDone
                 )
             }
             return
         }
         if (analysis.screen != ProgresScreen.MY_BOOKINGS) {
             Log.w(TAG, "Left MY_BOOKINGS while scrolling (screen=${analysis.screen}); returning collected=${collectedTickets.size}")
+            com.mealbooker.app.data.log.MelloLogger.w("Prev", "Left MY_BOOKINGS (screen=${analysis.screen}), collected=${collectedTickets.size}")
             onDone(collectedTickets.values.toList())
             return
         }
@@ -2621,13 +2635,15 @@ class ProgresAccessibilityService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_BACK)
             postStep(850L) {
                 scrollAndCollectAllBookings(
-                    collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader, onDone
+                    collectedTickets, lastScreenSnapshot, unchangedCount, scrollsLeft, carriedDateHeader,
+                    loadingWaitsLeft, unknownWaitsLeft, onDone
                 )
             }
             return
         }
         if (analysis.isMyBookingsEmptyState && collectedTickets.isEmpty()) {
             Log.d(TAG, "MY_BOOKINGS explicitly shows empty reservations state (0 tickets)")
+            com.mealbooker.app.data.log.MelloLogger.i("Prev", "MY_BOOKINGS empty state (0 tickets)")
             onDone(emptyList())
             return
         }
@@ -2647,11 +2663,29 @@ class ProgresAccessibilityService : AccessibilityService() {
             }
         }
 
+        // If the page just opened and no tickets have appeared yet (and it's NOT showing empty state),
+        // wait for PROGRES to finish loading the ticket list before concluding or scrolling!
+        if (collectedTickets.isEmpty() && !analysis.isMyBookingsEmptyState && loadingWaitsLeft > 0) {
+            showHud(
+                "انتظار تحميل التذاكر...",
+                "Waiting for tickets to load...",
+                "Chargement des tickets..."
+            )
+            postStep(1000L) {
+                scrollAndCollectAllBookings(
+                    collectedTickets, currentTexts, 0, scrollsLeft, nextCarriedDate,
+                    loadingWaitsLeft - 1, unknownWaitsLeft, onDone
+                )
+            }
+            return
+        }
+
         val sameAsLast = lastScreenSnapshot.isNotEmpty() && currentTexts == lastScreenSnapshot
         val nextUnchanged = if (sameAsLast) unchangedCount + 1 else 0
 
         if (scrollsLeft <= 0 || nextUnchanged >= 2) {
             Log.d(TAG, "Finished scrolling My Bookings: collected ${collectedTickets.size} unique tickets")
+            com.mealbooker.app.data.log.MelloLogger.i("Prev", "Finished MY_BOOKINGS scan: collected=${collectedTickets.size} (scrollsLeft=$scrollsLeft, unchanged=$nextUnchanged)")
             onDone(collectedTickets.values.toList())
             return
         }
@@ -2661,35 +2695,59 @@ class ProgresAccessibilityService : AccessibilityService() {
             "Scrolling to verify all tickets (${collectedTickets.size})...",
             "Défilement pour vérifier les tickets (${collectedTickets.size})..."
         )
+
+        fun continueAfterScroll() {
+            postStep(1100L) {
+                scrollAndCollectAllBookings(
+                    collectedTickets = collectedTickets,
+                    lastScreenSnapshot = currentTexts,
+                    unchangedCount = nextUnchanged,
+                    scrollsLeft = scrollsLeft - 1,
+                    carriedDateHeader = nextCarriedDate,
+                    loadingWaitsLeft = loadingWaitsLeft,
+                    unknownWaitsLeft = 3,
+                    onDone = onDone
+                )
+            }
+        }
+
+        // Prefer smooth physical swipe on the ticket list; fall back to ACTION_SCROLL_FORWARD if cancelled
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val metrics = resources.displayMetrics
             val cx = metrics.widthPixels * 0.5f
             val path = Path().apply {
-                moveTo(cx, metrics.heightPixels * 0.78f)
-                lineTo(cx, metrics.heightPixels * 0.24f)
+                moveTo(cx, metrics.heightPixels * 0.80f)
+                lineTo(cx, metrics.heightPixels * 0.22f)
             }
             val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 480L))
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 500L))
                 .build()
-            dispatchGesture(gesture, object : GestureResultCallback() {
+            val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
-                    postStep(1100L) {
-                        scrollAndCollectAllBookings(
-                            collectedTickets = collectedTickets,
-                            lastScreenSnapshot = currentTexts,
-                            unchangedCount = nextUnchanged,
-                            scrollsLeft = scrollsLeft - 1,
-                            carriedDateHeader = nextCarriedDate,
-                            onDone = onDone
-                        )
-                    }
+                    continueAfterScroll()
                 }
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    onDone(collectedTickets.values.toList())
+                    // Never abort early on a cancelled gesture — fall back to ACTION_SCROLL_FORWARD!
+                    val scrollable = analysis.nodes
+                        .filter { it.isScrollable && it.bounds.height() > 200 }
+                        .maxByOrNull { it.area }
+                    scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    continueAfterScroll()
                 }
             }, null)
+            if (!dispatched) {
+                val scrollable = analysis.nodes
+                    .filter { it.isScrollable && it.bounds.height() > 200 }
+                    .maxByOrNull { it.area }
+                scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                continueAfterScroll()
+            }
         } else {
-            onDone(collectedTickets.values.toList())
+            val scrollable = analysis.nodes
+                .filter { it.isScrollable && it.bounds.height() > 200 }
+                .maxByOrNull { it.area }
+            scrollable?.node?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            continueAfterScroll()
         }
     }
 
