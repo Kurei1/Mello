@@ -1205,12 +1205,15 @@ fun RestaurantPickerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val pickerContext = LocalContext.current
+    val pickerPrefs = remember(pickerContext) { SecurePreferences(pickerContext) }
+    val rankedRestaurants = remember(restaurants) { pickerPrefs.sortRestaurantsByUsage(restaurants) }
     var searchQuery by remember { mutableStateOf("") }
-    val filtered = remember(restaurants, searchQuery, displayLang) {
-        if (searchQuery.isBlank()) restaurants
+    val filtered = remember(rankedRestaurants, searchQuery, displayLang) {
+        if (searchQuery.isBlank()) rankedRestaurants
         else {
             val q = searchQuery.trim()
-            restaurants.filter { raw ->
+            rankedRestaurants.filter { raw ->
                 raw.contains(q, ignoreCase = true) ||
                     ProgresDataFormatter.formatRestaurantOrDirectorate(raw, displayLang).contains(q, ignoreCase = true)
             }
@@ -1326,7 +1329,10 @@ fun RestaurantPickerSheet(
                             isSelected = item == currentSelection,
                             isMuted = false,
                             colors = colors,
-                            onClick = { onSelect(item) }
+                            onClick = {
+                                pickerPrefs.recordRestaurantUsed(item)
+                                onSelect(item)
+                            }
                         )
                     }
                 }

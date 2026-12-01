@@ -576,4 +576,34 @@ class SecurePreferences(context: Context) {
         }
         return primaryRestaurant
     }
+
+    // --- MOST-USED RESTAURANT RANKING (GLOBAL ACROSS ALL PICKERS) ---
+    fun recordRestaurantUsed(rawName: String) {
+        val key = rawName.trim()
+        if (key.isBlank()) return
+        val json = runCatching {
+            org.json.JSONObject(plainPrefs.getString("restaurant_usage_stats", "{}") ?: "{}")
+        }.getOrElse { org.json.JSONObject() }
+        val entry = json.optJSONObject(key) ?: org.json.JSONObject()
+        entry.put("c", entry.optInt("c", 0) + 1)
+        entry.put("t", System.currentTimeMillis())
+        json.put(key, entry)
+        plainPrefs.edit().putString("restaurant_usage_stats", json.toString()).apply()
+    }
+
+    fun sortRestaurantsByUsage(restaurants: List<String>): List<String> {
+        if (restaurants.size <= 1) return restaurants
+        val raw = plainPrefs.getString("restaurant_usage_stats", null) ?: return restaurants
+        val json = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return restaurants
+        if (json.length() == 0) return restaurants
+        return restaurants.withIndex()
+            .sortedWith(
+                compareByDescending<IndexedValue<String>> { iv ->
+                    json.optJSONObject(iv.value.trim())?.optInt("c", 0) ?: 0
+                }.thenByDescending { iv ->
+                    json.optJSONObject(iv.value.trim())?.optLong("t", 0L) ?: 0L
+                }.thenBy { iv -> iv.index }
+            )
+            .map { it.value }
+    }
 }
