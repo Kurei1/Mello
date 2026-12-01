@@ -2649,8 +2649,8 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
 
         val rawTextLines = collectRawNodeTextLines()
-        val currentTexts = if (rawTextLines.isNotEmpty()) rawTextLines else analysis.allLines
-        Log.i(TAG, "MY_BOOKINGS scroll frame (left=$scrollsLeft, carried='$carriedDateHeader'): ${currentTexts.size} lines -> ${currentTexts.take(25)}")
+        val currentTexts = if (analysis.allLines.size >= rawTextLines.size) analysis.allLines else rawTextLines
+        Log.i(TAG, "MY_BOOKINGS scroll frame (left=$scrollsLeft, carried='$carriedDateHeader'): ${currentTexts.size} lines (all=${analysis.allLines.size}, raw=${rawTextLines.size}) -> ${currentTexts.take(25)}")
         val (parsedOnPage, nextCarriedDate) = parseProgresTickets(currentTexts, carriedDateHeader)
         Log.i(TAG, "MY_BOOKINGS parsed ${parsedOnPage.size} ticket(s) on this frame (nextDate='$nextCarriedDate')")
         for (t in parsedOnPage) {
@@ -2920,8 +2920,10 @@ class ProgresAccessibilityService : AccessibilityService() {
         val out = ArrayList<String>(nodes.size)
         for (n in nodes) {
             val txt = n.text?.toString()?.trim().orEmpty()
-            if (txt.isNotBlank()) {
-                for (part in txt.split('\n', '\r')) {
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            val chosen = if (txt.isNotBlank()) txt else desc
+            if (chosen.isNotBlank()) {
+                for (part in chosen.split('\n', '\r')) {
                     val t = part.trim()
                     if (t.isNotBlank() && t.any { it.isLetterOrDigit() }) out.add(t)
                 }
