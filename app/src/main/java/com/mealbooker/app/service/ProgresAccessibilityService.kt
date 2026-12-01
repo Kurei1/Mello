@@ -918,6 +918,14 @@ class ProgresAccessibilityService : AccessibilityService() {
     fun isProgresInForeground(): Boolean {
         val activePkg = rootInActiveWindow?.packageName?.toString()
         if (activePkg == Constants.TARGET_PACKAGE) return true
+        // During Flutter modal dialog open/close animations (e.g. booking confirmation OK popup),
+        // rootInActiveWindow can briefly be null even though PROGRES is still the active app window.
+        if (activePkg == null) {
+            val winList = try { windows } catch (_: Exception) { emptyList() }
+            if (winList.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == Constants.TARGET_PACKAGE }) {
+                return true
+            }
+        }
         return isBiometricBlockingProgres()
     }
 
@@ -2337,8 +2345,22 @@ class ProgresAccessibilityService : AccessibilityService() {
                     postStep(2500L) {
                         val analysis = analyzeCurrentScreen()
                         val hadMissingFieldsError = analysis.popupKind == ProgresPopupKind.MISSING_FIELDS
-                        dismissPopupIfPresent {
-                            onResult(hadMissingFieldsError)
+                        val hasPopupNow = analysis.popupKind != ProgresPopupKind.NONE ||
+                            analysis.screen == ProgresScreen.UNKNOWN ||
+                            hasPopupOkButton(analysis)
+                        if (hasPopupNow) {
+                            dismissPopupIfPresent {
+                                onResult(hadMissingFieldsError)
+                            }
+                        } else {
+                            // Network response & OK popup can take ~3-3.5s on slower connections; check once more
+                            postStep(1200L) {
+                                val delayed = analyzeCurrentScreen()
+                                val delayedMissing = hadMissingFieldsError || delayed.popupKind == ProgresPopupKind.MISSING_FIELDS
+                                dismissPopupIfPresent {
+                                    onResult(delayedMissing)
+                                }
+                            }
                         }
                     }
                 }
@@ -2398,13 +2420,26 @@ class ProgresAccessibilityService : AccessibilityService() {
         finishSession(false, "تعذر تحميل قائمة المطاعم. تم حفظ مهمة معلقة للمحاولة عند توفر الإنترنت.")
     }
 
+    private fun findPopupOkButton(analysis: ScreenAnalysis): ScannedNode? {
+        val okTexts = listOf("OK", "Ok", "حسناً", "حسنا", "موافق", "تم", "إغلاق", "اغلاق", "Fermer", "D'accord")
+        return analysis.nodes
+            .filter { sn ->
+                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+                sn.bounds.width() in 30..900 && sn.bounds.height() in 24..300 &&
+                    okTexts.any { ok -> lbl.equals(ok, ignoreCase = true) }
+            }
+            .minByOrNull { it.area }
+    }
+
+    private fun hasPopupOkButton(analysis: ScreenAnalysis): Boolean = findPopupOkButton(analysis) != null
+
     /**
      * Dismisses any modal popup dialog (e.g. "تم الحجز بنجاح! / حجوزات مؤكدة / OK")
-     * by tapping its OK button (text or Flutter contentDescription) or pressing GLOBAL_ACTION_BACK.
+     * via GLOBAL_ACTION_BACK (most reliable for Flutter AlertDialogs) or tapping its OK button.
      */
     private fun dismissPopupIfPresent(retriesLeft: Int = 2, onDone: () -> Unit) {
         val analysis = analyzeCurrentScreen()
-        if (analysis.screen == ProgresScreen.NOT_IN_PROGRES) {
+        if (analysis.screen == ProgresScreen.NOT_IN_PROGRES && !isProgresInForeground()) {
             onDone()
             return
         }
@@ -2416,38 +2451,38 @@ class ProgresAccessibilityService : AccessibilityService() {
                 screenHeight = resources.displayMetrics.heightPixels
             )
             if (cancelBtn != null) {
-                val clicked = clickNodeOrParent(cancelBtn.node)
-                if (!clicked && cancelBtn.bounds.width() > 0 && cancelBtn.bounds.height() > 0) {
+                if (cancelBtn.bounds.width() > 0 && cancelBtn.bounds.height() > 0) {
                     clickAt(cancelBtn.bounds.exactCenterX(), cancelBtn.bounds.exactCenterY())
+                } else {
+                    clickNodeOrParent(cancelBtn.node)
                 }
                 postStep(700L) { onDone() }
                 return
             }
         }
-        val okTexts = listOf("OK", "Ok", "حسناً", "حسنا", "موافق", "Fermer")
-        // Require EXACT text match for popup OK buttons so normal UI labels never false-trigger!
-        val okBtn = analysis.nodes
-            .filter { sn ->
-                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
-                sn.bounds.width() in 30..900 && sn.bounds.height() in 24..300 &&
-                    okTexts.any { ok -> lbl.equals(ok, ignoreCase = true) }
-            }
-            .minByOrNull { it.area }
+        val okBtn = findPopupOkButton(analysis)
         if (okBtn != null) {
-            Log.d(TAG, "Dismissing popup dialog via button")
-            val clicked = clickNodeOrParent(okBtn.node)
-            if (!clicked && okBtn.bounds.width() > 0 && okBtn.bounds.height() > 0) {
-                clickAt(okBtn.bounds.exactCenterX(), okBtn.bounds.exactCenterY())
-            }
-            postStep(900L) {
-                if (retriesLeft > 0) dismissPopupIfPresent(retriesLeft - 1, onDone) else onDone()
+            // On first try tap OK physically (or press Back on retry if Flutter dialog ignored tap)
+            if (retriesLeft >= 2 && okBtn.bounds.width() > 0 && okBtn.bounds.height() > 0) {
+                Log.d(TAG, "Dismissing popup dialog via physical tap on OK button")
+                clickAt(okBtn.bounds.exactCenterX(), okBtn.bounds.exactCenterY()) {
+                    postStep(850L) {
+                        dismissPopupIfPresent(retriesLeft - 1, onDone)
+                    }
+                }
+            } else {
+                Log.d(TAG, "Dismissing popup dialog via GLOBAL_ACTION_BACK (retry)")
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                postStep(850L) {
+                    if (retriesLeft > 0) dismissPopupIfPresent(retriesLeft - 1, onDone) else onDone()
+                }
             }
             return
         }
         if (analysis.popupKind != ProgresPopupKind.NONE) {
             Log.d(TAG, "Dismissing popup (${analysis.popupKind}) via GLOBAL_ACTION_BACK")
             performGlobalAction(GLOBAL_ACTION_BACK)
-            postStep(900L) {
+            postStep(850L) {
                 if (retriesLeft > 0) dismissPopupIfPresent(retriesLeft - 1, onDone) else onDone()
             }
             return
