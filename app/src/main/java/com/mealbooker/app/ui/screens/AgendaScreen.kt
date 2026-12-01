@@ -335,7 +335,9 @@ fun AgendaScreen(
 
                     Button(
                         onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                            if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
+                                Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                 Toast.makeText(context, strings.permissionOverlayRequired, Toast.LENGTH_LONG).show()
                                 val intent = Intent(
                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
