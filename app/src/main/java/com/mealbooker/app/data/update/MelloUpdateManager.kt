@@ -136,9 +136,9 @@ object MelloUpdateManager {
 
     // Edit these release notes before pushing each new update so users who update see what was fixed!
     private fun currentReleaseNotes(lang: String): String = when (lang) {
-        "ar" -> "• تحسين استقرار الحجز التلقائي وتتبع الأزرار الديناميكي في PROGRES\n• إضافة قوالب الأيام الذكية وتبديل المطاعم الأسبوعي\n• إضافة تنبيه عدم الاتصال بالإنترنت وتحسين نظام الملاحظات والتقييم"
-        "fr" -> "• Amélioration de la fiabilité de réservation PROGRES et du suivi dynamique des boutons\n• Préréglages intelligents par jour et alternance hebdomadaire des restaurants\n• Notification hors ligne et système de retours/avis amélioré"
-        else -> "• Improved PROGRES auto-booking reliability & dynamic button tracking\n• Smart per-day schedule presets & weekly alternating restaurants\n• Offline status toast & upgraded feedback and star-rating reviews"
+        "ar" -> "• إصلاح نافذة التأكيد (OK) بعد الحجز التي كانت تتسبب في إعادة تشغيل PROGRES بدلاً من إغلاقها بسلاسة\n• منع بدء المعايرة قبل حفظ بيانات الدخول لـ PROGRES"
+        "fr" -> "• Correction du popup de confirmation « OK » après la réservation qui relançait PROGRES au lieu de se fermer proprement\n• Empêche le démarrage de la calibration tant que les identifiants PROGRES ne sont pas enregistrés"
+        else -> "• Fixed post-booking OK confirmation popup causing PROGRES to restart instead of closing cleanly\n• Prevented calibration from starting before PROGRES login credentials are saved"
     }
 
     /**
