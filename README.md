@@ -15,9 +15,10 @@
 <br />
 [![GitHub Downloads](https://img.shields.io/github/downloads/Kurei1/Mello/total?style=for-the-badge&logo=github&color=10B981&label=Downloads)](https://github.com/Kurei1/Mello/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/Kurei1/Mello?style=for-the-badge&logo=github&color=F59E0B&label=Stars)](https://github.com/Kurei1/Mello/stargazers)
+[![Obtainium](https://img.shields.io/badge/Obtainium-Install%20%26%20Auto--Update-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22kurei.mello.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FKurei1%2FMello%22%2C%22author%22%3A%22Kurei%22%2C%22name%22%3A%22Mello%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/kurei1)
 
-[Project Page & Reviews](https://kurei.kureiuser.workers.dev/project.html?id=mello) · [Download Latest Release](https://github.com/Kurei1/Mello/releases/latest) · [Report a Bug](https://github.com/Kurei1/Mello/issues)
+[Project Page & Reviews](https://kurei.kureiuser.workers.dev/project.html?id=mello) · [Download Latest Release](https://github.com/Kurei1/Mello/releases/latest) · [Install via Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22kurei.mello.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FKurei1%2FMello%22%2C%22author%22%3A%22Kurei%22%2C%22name%22%3A%22Mello%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D) · [Report a Bug](https://github.com/Kurei1/Mello/issues)
 
 </div>
 
@@ -26,6 +27,16 @@
 ## Overview
 
 **Mello** is a free, ad-free, open-source Android assistant built for Algerian university students to automate daily meal bookings in the **PROGRES** (`app.progres.webetu`) student portal and keep tickets organized. Your login credentials stay encrypted locally on your device and never leave it.
+
+---
+
+## Installation
+
+### Option 1: Direct APK
+Download the latest APK directly from [GitHub Releases](https://github.com/Kurei1/Mello/releases/latest) and open it to install. If Google Play Protect shows a warning for a newly signed release, tap **More details → Install anyway**.
+
+### Option 2: Obtainium (Recommended Fallback & Auto-Updates)
+**[Add Mello to Obtainium (1-Click Import)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22kurei.mello.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FKurei1%2FMello%22%2C%22author%22%3A%22Kurei%22%2C%22name%22%3A%22Mello%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D)** — automatically pre-configures Mello's GitHub repository (including beta/pre-releases) in Obtainium for clean installs and automatic updates. If Obtainium isn't installed yet, the page guides you to install [Obtainium](https://github.com/ImranR98/Obtainium/releases) first.
 
 ---
 
