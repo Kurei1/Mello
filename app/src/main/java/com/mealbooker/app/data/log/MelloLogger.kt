@@ -185,7 +185,7 @@ object MelloLogger {
         sb.appendLine("Calibrated  : $calibDone")
         sb.appendLine("Generated   : ${tsFmt.get()?.format(Date())}")
         sb.appendLine("Summary     : Errors=${errLines.size} | Crashes=$crashCount | Warnings=$warnCount")
-        sb.appendLine("Privacy     : Sanitized (no student ID, password, ticket codes, or tokens included)")
+        sb.appendLine("Privacy     : Sanitized (excludes student ID, password, ticket codes, and tokens; includes booking dates, meals, and restaurant names for debugging)")
         sb.appendLine()
 
         if (errLines.isNotEmpty()) {

@@ -689,7 +689,7 @@ private fun NewTicketView(
         }
 
         val isReview = category == TicketCategory.REVIEW
-        var includeLogs by remember(category) { mutableStateOf(category == TicketCategory.BUG) }
+        var includeLogs by remember(category) { mutableStateOf(false) }
 
         // Auto-detected read-only Device Info (hidden for Reviews to keep the review form clean & focused)
         if (!isReview) {
@@ -742,9 +742,9 @@ private fun NewTicketView(
                     )
                     Text(
                         text = when (lang) {
-                            "ar" -> "يُرفق سجل الأخطاء اليومي المنقّى (بدون بيانات دخول أو كلمات مرور) للمساعدة في إصلاح المشاكل بسرعة"
-                            "fr" -> "Joint les journaux d'erreurs quotidiens nettoyés (sans identifiants ni mots de passe) pour corriger plus vite"
-                            else -> "Attaches sanitized daily logs (no login info or passwords) to help fix bugs faster"
+                            "ar" -> "اختياري: يُرفق سجل التشخيص اليومي المنقّى (يحتوي على تواريخ الحجز، أنواع الوجبات، وأسماء المطاعم؛ ولا يتضمن أبداً رقم التسجيل أو كلمة المرور أو رموز التذاكر)"
+                            "fr" -> "Optionnel : joint les journaux quotidiens nettoyés (inclut les dates, types de repas et noms de restaurants ; jamais votre matricule, mot de passe ou codes de tickets)"
+                            else -> "Optional: attaches sanitized daily logs (includes booking dates, meal types, and restaurant names; never your student ID, password, or ticket codes)"
                         },
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
