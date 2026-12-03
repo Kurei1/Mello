@@ -26,7 +26,9 @@
 
 ## Overview
 
-**Mello** is a free, ad-free, open-source Android assistant built for Algerian university students to automate daily meal bookings in the **PROGRES** (`app.progres.webetu`) student portal and keep tickets organized. Your login credentials stay encrypted locally on your device and never leave it.
+**Mello** is a free, ad-free, open-source Android assistant built for Algerian university students to automate daily meal bookings in the official **PROGRES** (`app.progres.webetu`) app and organize their local meal tickets.
+
+Mello is **not** affiliated with MESRS, ONOU, or the official PROGRES team, and it never calls PROGRES servers directly or modifies the PROGRES app. Your PROGRES student ID and password stay encrypted on your device and never leave it. Network requests are strictly limited to optional in-app developer feedback (Supabase with Firebase Firestore fallback), update/announcement checks (GitHub), and a one-time anonymous install counter (hashed IP + country).
 
 ---
 
@@ -61,10 +63,58 @@ Download the latest APK directly from [GitHub Releases](https://github.com/Kurei
 - **Extracted Data from PROGRES (3×3 Language Picker)** — independently choose how **Restaurants**, **Meals**, and **Days** are displayed in **English**, **العربية**, or **Français** (with built-in Algerian university/city translation).
 
 ### Privacy, Built-in Updater & Feedback
-- **Local-Only Encrypted Credentials** — student ID and password are stored in Android Keystore `EncryptedSharedPreferences`, protected behind biometric/device PIN lock, and never sent to any third-party server.
-- **In-App Update Checker** powered by GitHub Releases (`Settings → About → Check for Updates`).
-- **In-App Feedback & Reviews** with direct developer chat and 5-star (half-star) reviews.
+- **Local-Only Encrypted Credentials** — student ID and password are stored in Android Keystore `EncryptedSharedPreferences`, gated by biometric/device PIN lock, never displayed in the UI once saved (write-only field; changing Student ID requires entering a new password), and never sent to any external server.
+- **Signature-Verified In-App Updater** powered by GitHub Releases (`Settings → About → Check for Updates`); downloaded APKs are checked against the installed package name and signing certificate before installation.
+- **Optional In-App Feedback & Reviews** — supports bug reports (with optional sanitized logs stored in a private bucket), feature requests, and developer replies via Supabase, with automatic Firebase Firestore fallback.
 - **Multi-language UI** supporting **English**, **Français**, and **العربية (RTL)** with Light, Dark, and System themes.
+
+---
+
+## Permissions & Privacy: What Leaves Your Phone
+
+Mello only runs automation when you explicitly grant Android's Accessibility permission and trigger a session (either via a scheduled alarm/reminder or **Book Now**).
+
+### Declared Android Permissions
+
+| Permission | Required? | Purpose | Primary Component |
+| :--- | :--- | :--- | :--- |
+| `BIND_ACCESSIBILITY_SERVICE` | **Yes** (core booking) | Reads PROGRES UI text and taps calibrated/matched controls inside `app.progres.webetu`, and dismisses `com.android.systemui` fingerprint prompt overlays when needed. Scoped via `android:packageNames="app.progres.webetu,com.android.systemui"`. | [`ProgresAccessibilityService.kt`](app/src/main/java/com/mealbooker/app/service/ProgresAccessibilityService.kt), [`accessibility_service_config.xml`](app/src/main/res/xml/accessibility_service_config.xml) |
+| `SYSTEM_ALERT_WINDOW` | Optional (calibration & HUD) | Displays the floating calibration target rings and the live **"Continue Later"** status border/stop button during active runs. | [`CalibrationOverlayService.kt`](app/src/main/java/com/mealbooker/app/service/CalibrationOverlayService.kt), [`WorkerHudOverlay.kt`](app/src/main/java/com/mealbooker/app/service/WorkerHudOverlay.kt) |
+| `USE_BIOMETRIC` | Optional | Protects **Login Info** behind your phone's fingerprint or device PIN/pattern before allowing access. | [`AccountScreen.kt`](app/src/main/java/com/mealbooker/app/ui/screens/AccountScreen.kt) |
+| `POST_NOTIFICATIONS` | Optional | Shows booking status notifications, reminders, restaurant mismatch alerts, and reply badges. | [`NotificationHelper.kt`](app/src/main/java/com/mealbooker/app/service/NotificationHelper.kt) |
+| `SCHEDULE_EXACT_ALARM` | Optional | Fires scheduled daily auto-booking runs, reminders, and pre-midnight retries on time. | [`BookingScheduler.kt`](app/src/main/java/com/mealbooker/app/service/BookingScheduler.kt) |
+| `RECEIVE_BOOT_COMPLETED` | Optional | Re-registers scheduled alarms cleanly after the phone restarts. | [`BookingAlarmReceiver.kt`](app/src/main/java/com/mealbooker/app/service/BookingAlarmReceiver.kt) |
+| `ACCESS_NOTIFICATION_POLICY` | Optional | Lets Mello temporarily bypass Do Not Disturb for urgent missed-meal alarms only if you enable that toggle. | [`ProgresAccessibilityService.kt`](app/src/main/java/com/mealbooker/app/service/ProgresAccessibilityService.kt), [`AccountScreen.kt`](app/src/main/java/com/mealbooker/app/ui/screens/AccountScreen.kt) |
+| `USE_FULL_SCREEN_INTENT` | Optional | Displays the full-screen missed-meal alarm (`AlarmActivity`) when enabled. | [`AlarmActivity.kt`](app/src/main/java/com/mealbooker/app/AlarmActivity.kt) |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional | Helps prevent the OS from killing scheduled alarms or WorkManager checks. | [`AccountScreen.kt`](app/src/main/java/com/mealbooker/app/ui/screens/AccountScreen.kt) |
+| `REQUEST_INSTALL_PACKAGES` | Optional | Lets Android open the system installer after the in-app updater downloads and signature-verifies a release APK. | [`MelloUpdateManager.kt`](app/src/main/java/com/mealbooker/app/data/update/MelloUpdateManager.kt) |
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Optional | Used for update/announcement checks, one-time anonymous install registration, optional Feedback chat, and checking whether the device is online before booking. Core local scheduling works offline. | [`NetworkRetryWorker.kt`](app/src/main/java/com/mealbooker/app/service/NetworkRetryWorker.kt), [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt) |
+| `VIBRATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE` | Supporting | Vibration feedback for notifications/alarms (`AlarmActivity`, `NotificationHelper`) and background work scheduling support (WorkManager). | [`AlarmActivity.kt`](app/src/main/java/com/mealbooker/app/AlarmActivity.kt), `AndroidManifest.xml` |
+
+> **Package visibility (`<queries>`):** Mello declares `<package android:name="app.progres.webetu" />` so Android lets it check/launch the official PROGRES app. It does not query all installed apps.
+
+### What NEVER Leaves Your Phone
+- **Your PROGRES student ID and password** (stored only in hardware-backed/Keystore `EncryptedSharedPreferences`; `android:allowBackup="false"`; never transmitted to Supabase, Firestore, Cloudflare, GitHub, or logs).
+- **Your weekly meal agenda, scheduler times, presets, and calibration coordinates** (stored locally in Room DB and private app `SharedPreferences`).
+- **Your meal tickets, `UN...` ticket codes, and screenshots** (on-screen UI strings are matched locally; `MelloLogger` redacts `UN...` codes and credentials before saving locally and again before exporting bug logs; pixel checks in `readDayCardGreenStates()` stay strictly in RAM and never leave memory).
+- **Zero requests to MESRS / ONOU / PROGRES servers** — Mello does not communicate with PROGRES backend APIs.
+
+### What Leaves Your Phone (Every External Network Connection)
+
+| Destination | When It Runs | Exact Data Sent | Source File |
+| :--- | :--- | :--- | :--- |
+| **GitHub** (`api.github.com`, `github.com`, `raw.githubusercontent.com`) | Update checks & public banner/notification sync (launch & WorkManager every 30m / 5h). | Standard HTTPS GET (`User-Agent: Mello-Android`) for public release metadata and JSON notices. No personal identifiers or local data sent. | [`MelloUpdateManager.kt`](app/src/main/java/com/mealbooker/app/data/update/MelloUpdateManager.kt), [`RemoteNotifSyncWorker.kt`](app/src/main/java/com/mealbooker/app/service/RemoteNotifSyncWorker.kt) |
+| **Cloudflare Worker** (`kurei.kureiuser.workers.dev/api/member-register`) | **Once per install**, only after accepting Terms (`KEY_MEMBER_REGISTERED`). | `{ "app_id": "mello" }`. The edge worker hashes `CF-Connecting-IP` and reads Cloudflare's 2-letter country header into Supabase `app_members` solely to count unique installs (raw IP is not stored). | [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt) |
+| **Supabase** (Auth, Postgres REST, Private Storage bucket `Mello-tickts`) | **Only** when you open Feedback to submit a ticket/reply, view attachments, or silently check replies on an **already-open ticket**. | Anonymous session UID, ticket category, subject/message text, `DeviceInfoHelper` summary (`Brand Model • Android API • Mello vX.Y.Z`), optional user-picked attachment, and — **only if you explicitly keep the bug-log toggle checked** — a sanitized `mello-logs-*.txt` bundle. Never sent on Reviews. | [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt), [`FeedbackModels.kt`](app/src/main/java/com/mealbooker/app/data/feedback/FeedbackModels.kt), [`MelloLogger.kt`](app/src/main/java/com/mealbooker/app/data/log/MelloLogger.kt) |
+| **Firebase Firestore** (`apps/mello/{category}/{ticketId}`) | **Fallback only** — when Supabase is unreachable, unconfigured, or hits limits; plus a max once-per-24h check if you have an open Firestore ticket. | Same anonymous Feedback ticket/message fields as above (anonymous `FirebaseAuth` UID, ticket text, device summary). Never receives credentials, PROGRES data, or analytics outside Feedback. | [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt) |
+
+### Why Both Supabase and Firebase Firestore Are Present
+We state **"local-only"** specifically for your **PROGRES credentials, meal schedules, and reservation data** — none of those ever touch any cloud backend.
+
+Both **Supabase** and **Firebase Firestore** are included exclusively for the optional **in-app Feedback & Bug Report system** (`FeedbackScreen.kt` / `ServerChecker.kt`):
+1. **Supabase is the primary feedback backend** (Postgres REST for tickets/replies + private Storage bucket `Mello-tickts` for screenshots and opt-in bug logs).
+2. **Firebase Firestore is strictly an automatic overflow fallback** (`apps/mello/{category}/{ticketId}`): if a community build omits `.env`, or if the free-tier Supabase project pauses/hits a limit or returns an error, feedback submission seamlessly falls back to Firestore so student bug reports aren't dropped.
+3. **Neither backend is used for telemetry, ads, analytics, PROGRES login syncing, or automated booking.** If you never open Feedback and never submit a ticket, neither Supabase nor Firestore stores any user tickets for your device.
 
 ---
 
@@ -112,3 +162,49 @@ Mello is built and maintained independently. If you enjoy using it:
 Mello is free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for details.
 
 - **AndroidX, Jetpack Compose, Material 3, Room, WorkManager, Security Crypto, Biometric, Kotlin Coroutines** — Apache License 2.0
+
+---
+
+## Even More Details (Technical & Institutional Review)
+
+This section documents Mello's internal boundaries and safeguards in full detail for security reviewers and institutional evaluators (such as **MESRS** and **ONOU**).
+
+### 1. Independence & Non-Affiliation
+- Mello is an independent, unofficial open-source student tool. It has no affiliation with **MESRS**, **ONOU**, or the official **PROGRES** engineering team.
+- On first launch (and whenever terms change — currently `terms_accepted_v2` in [`TermsDisclaimerScreen.kt`](app/src/main/java/com/mealbooker/app/ui/screens/TermsDisclaimerScreen.kt)), users must explicitly read and accept the disclaimer before any setup or network registration runs.
+
+### 2. Zero Server Tampering, Zero Code Injection, Zero Reverse-Engineering Bypass
+- Mello **never** makes HTTP requests to MESRS, ONOU, or PROGRES backend APIs, never hooks or injects code into `app.progres.webetu`, and never ships or extracts official private keys or server secrets.
+- Every automated booking runs visibly in the foreground on the student's own phone against the unmodified official PROGRES app using standard Android Accessibility gestures (`AccessibilityService.dispatchGesture`), clicking the same on-screen UI elements the student themselves configured.
+- **Two-Factor Authentication (2FA) boundary:** During login, if PROGRES presents an optional 2FA setup reminder with a **"Later"** button, Mello may dismiss that prompt to reach the meal portal. However, **if a student has 2FA already enabled on their PROGRES account, automated booking cannot bypass it and does not work.**
+- **Explicit Session Control:** Background automation is gated by single-use session tokens in [`AutomationDispatcher.kt`](app/src/main/java/com/mealbooker/app/service/AutomationDispatcher.kt) (unless the student separately toggles manual auto-login on the login form). Opening PROGRES manually never triggers background bookings, and an always-visible **"Continue Later"** overlay button ([`WorkerHudOverlay.kt`](app/src/main/java/com/mealbooker/app/service/WorkerHudOverlay.kt)) stops automation immediately on tap.
+
+### 3. Why the Accessibility Service Is Configured the Way It Is
+All accessibility configuration lives in [`accessibility_service_config.xml`](app/src/main/res/xml/accessibility_service_config.xml) and [`ProgresAccessibilityService.kt`](app/src/main/java/com/mealbooker/app/service/ProgresAccessibilityService.kt):
+- **Package Allowlist (`android:packageNames="app.progres.webetu,com.android.systemui"`):**
+  - `app.progres.webetu`: Required to read PROGRES meal/restaurant screens and tap calibrated elements.
+  - `com.android.systemui`: Required **only** to detect when Android's system fingerprint sheet (`BiometricPrompt`) blocks PROGRES's App Lock screen during a scheduled run so Mello can send `GLOBAL_ACTION_BACK` and switch to password login. Other third-party apps (banking apps, messaging, browsers, etc.) are excluded at the OS level via `packageNames` and ignored in `onAccessibilityEvent`.
+- **Runtime Window Isolation (`findTargetAppRoot` & `ProgresScreenIntelligence`):**
+  - `findTargetAppRoot()` returns `null` unless a window belonging to `app.progres.webetu` is active or present in `windows` — it never falls back to another app's root node.
+  - `fillUsername()`, `fillPassword()`, and `performLoginClick()` immediately return if `findTargetAppRoot()` is `null`, guaranteeing credentials are never typed into any non-PROGRES window.
+  - [`ProgresScreenIntelligence.analyze()`](app/src/main/java/com/mealbooker/app/service/ProgresScreenIntelligence.kt) filters every `AccessibilityWindowInfo` by `packageName == "app.progres.webetu"` before extracting UI lines or matching buttons.
+- **Why `flagRetrieveInteractiveWindows` and `canTakeScreenshot="true"` Are Declared:**
+  - `flagRetrieveInteractiveWindows`: Necessary because Flutter modal dialogs inside PROGRES (confirmation popups, dropdown overlays) and Android's `BiometricPrompt` render in separate layered windows.
+  - `canTakeScreenshot="true"`: Used **exclusively** inside `readDayCardGreenStates()` on `ProgresScreen.BOOKING_PAGE` (Android 11+ / API 30+, gated on `isProgresInForeground() && findTargetAppRoot() != null`). Flutter does not expose selected-day color state in accessibility semantics, so Mello samples 4 pixels around each of the 3 day cards to tell whether a card already has a green background (works in both Dark and Light PROGRES themes). Both the `HardwareBuffer` and temporary in-memory `Bitmap` are closed/recycled immediately in `finally` — **no screenshot is ever saved to disk or transmitted over any network**.
+
+### 4. On-Device Credential Security Model
+- Implemented in [`SecurePreferences.kt`](app/src/main/java/com/mealbooker/app/data/pref/SecurePreferences.kt):
+  - Student ID and password are stored separately from general app settings inside `meal_booker_secure_prefs`, encrypted with AndroidX Security Crypto (`AES256_SIV` keys + `AES256_GCM` values backed by Android Keystore `MasterKey`).
+  - There is **no plaintext fallback**: if Android Keystore is corrupted or unavailable, Mello resets/retries Keystore cleanly and refuses to save plaintext credentials (`android:allowBackup="false"` in `AndroidManifest.xml` also excludes app data from ADB/cloud backups).
+  - Opening **Login Info** requires `BiometricPrompt` authentication (fingerprint or device PIN/pattern). Even after unlocking, the saved password is **never** loaded back into UI state (`AccountScreen.kt`): the password box stays empty (`New Password (optional)`), and editing the Student ID to a new account explicitly blocks saving until a new password is entered.
+
+### 5. Diagnostic Log Sanitization & Private Storage
+- Implemented in [`MelloLogger.kt`](app/src/main/java/com/mealbooker/app/data/log/MelloLogger.kt):
+  - Local logs are capped at 512 KB/day and auto-pruned after 7 days inside app-private `filesDir/logs/`.
+  - Before writing any line to disk — and again when building an export bundle — `secretPatterns` automatically scrubs `password`/`token`/`apikey`/`bearer`/`secret` assignments, JWTs/API keys, `TICKET:...` lines, and `UN...` reservation codes with `[REDACTED]`.
+  - Logs are **never** uploaded automatically; they are only attached if the user explicitly submits a non-review ticket with the **"Attach diagnostic logs"** switch enabled, and uploaded via authenticated Supabase Storage into a **private (`public = false`)** bucket (`Mello-tickts`) scoped to `mello/<anonymous_uid>/<ticket_id>/...`, readable only via authenticated short-lived signed URLs (`expiresIn: 300`).
+
+### 6. Update Verification & Reproducible Builds
+- [`MelloUpdateManager.kt`](app/src/main/java/com/mealbooker/app/data/update/MelloUpdateManager.kt) calls `isGenuineUpdate(context, apk)` both right after downloading an APK (and when checking cached APKs) and at the start of `installApk()`. Any APK whose `packageName` (`kurei.mello.app`) or signing certificates do not exactly match the currently running signed app is immediately deleted and blocked before Android's package installer is opened.
+- This repository includes the official **Gradle 8.10.2** wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties`) so any reviewer can verify and compile the entire Kotlin/Compose source tree directly via `./gradlew assembleRelease`.
+- [`docs/AI_READINESS.md`](docs/AI_READINESS.md) is an architecture planning note only — **zero AI models, voice libraries, or LLM dependencies** are bundled or downloaded in the current app.

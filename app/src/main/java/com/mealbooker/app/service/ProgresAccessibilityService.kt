@@ -564,7 +564,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                 Log.w(TAG, "Error iterating windows", e)
             }
         }
-        return direct
+        return null
     }
 
     fun clickAt(x: Float, y: Float, callback: (() -> Unit)? = null) {
@@ -593,11 +593,9 @@ class ProgresAccessibilityService : AccessibilityService() {
     }
 
     fun fillUsername(text: String, x: Float, y: Float) {
-        val root = findTargetAppRoot()
+        val root = findTargetAppRoot() ?: return
         val editTexts = mutableListOf<AccessibilityNodeInfo>()
-        if (root != null) {
-            findNodesByClassName(root, "android.widget.EditText", editTexts)
-        }
+        findNodesByClassName(root, "android.widget.EditText", editTexts)
         Log.d(TAG, "fillUsername found ${editTexts.size} edit texts")
         if (editTexts.isNotEmpty()) {
             setTextOnNode(editTexts[0], text)
@@ -615,11 +613,9 @@ class ProgresAccessibilityService : AccessibilityService() {
     }
 
     fun fillPassword(text: String, x: Float, y: Float) {
-        val root = findTargetAppRoot()
+        val root = findTargetAppRoot() ?: return
         val editTexts = mutableListOf<AccessibilityNodeInfo>()
-        if (root != null) {
-            findNodesByClassName(root, "android.widget.EditText", editTexts)
-        }
+        findNodesByClassName(root, "android.widget.EditText", editTexts)
         Log.d(TAG, "fillPassword found ${editTexts.size} edit texts")
         if (editTexts.size >= 2) {
             setTextOnNode(editTexts[1], text)
@@ -639,8 +635,8 @@ class ProgresAccessibilityService : AccessibilityService() {
     }
 
     fun performLoginClick(x: Float, y: Float, callback: (() -> Unit)? = null) {
-        val root = findTargetAppRoot()
-        val loginBtn = if (root != null) findNodeByAnyText(root, Constants.LOGIN_BUTTON_TEXTS) else null
+        val root = findTargetAppRoot() ?: return
+        val loginBtn = findNodeByAnyText(root, Constants.LOGIN_BUTTON_TEXTS)
         Log.d(TAG, "performLoginClick found node: ${loginBtn != null}")
         if (loginBtn != null) {
             clickNodeOrParent(loginBtn)
@@ -1041,9 +1037,14 @@ class ProgresAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
 
-        // If a system window (BiometricPrompt fingerprint dialog) is blocking PROGRES during an active run, dismiss it
+        // Only inspect SystemUI/biometric overlays during an active session to dismiss BiometricPrompt
         if (pkg != Constants.TARGET_PACKAGE) {
-            if ((activeSessionToken != null || AutomationDispatcher.isBookingInProgress()) && isBiometricBlockingProgres()) {
+            val isSystemBiometricOverlay = pkg == "com.android.systemui" ||
+                pkg.contains("biometric", ignoreCase = true)
+            if (isSystemBiometricOverlay &&
+                (activeSessionToken != null || AutomationDispatcher.isBookingInProgress()) &&
+                isBiometricBlockingProgres()
+            ) {
                 dismissBiometricPrompt()
             }
             return
@@ -1590,6 +1591,10 @@ class ProgresAccessibilityService : AccessibilityService() {
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             // Fallback for Android 8-10: assume Day 1 starts selected
+            onResult(listOf(true, false, false))
+            return
+        }
+        if (!isProgresInForeground() || findTargetAppRoot() == null) {
             onResult(listOf(true, false, false))
             return
         }
