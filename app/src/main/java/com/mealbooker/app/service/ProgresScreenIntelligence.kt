@@ -75,7 +75,7 @@ data class ScreenAnalysis(
  * Key upgrades over naive text matching:
  * 1. Reads BOTH `node.text`, `node.contentDescription` (critical for Flutter Semantics!), and `node.hintText`.
  * 2. Splits merged multiline Flutter Semantics descriptions into clean lines so neither screen
- *    classification nor ticket scraping misses merged cards/buttons.
+ *    classification nor on-screen ticket reading misses merged cards/buttons.
  * 3. Evaluates screens using structural signals (EditText count, ProgressBar presence, scrollable
  *    modals, ticket codes `UN...`, popup buttons, button vs header disambiguation).
  * 4. Checks `TWO_FA` BEFORE `LOGIN` so 2FA security descriptions containing "تسجيل الدخول" never
@@ -90,7 +90,7 @@ object ProgresScreenIntelligence {
     private val POPUP_OK_BUTTONS = listOf(
         "OK", "Ok", "ok", "حسناً", "حسنا", "موافق", "إغلاق", "اغلاق", "Fermer", "D'accord"
     )
-    // Exact strings extracted directly from PROGRES (app.progres.webetu) Hermes bundle (AR / FR / EN)
+    // Known on-screen UI labels shown in PROGRES (app.progres.webetu) in AR / FR / EN
     private val POPUP_SUCCESS_TEXTS = listOf(
         "تم الحجز بنجاح", "حجز مؤكد", "حجوزات مؤكدة", "تم تأكيد الحجز", "تمت العملية بنجاح",
         "Réservation effectuée avec succès", "Réservation Confirmée", "Réservations confirmées",

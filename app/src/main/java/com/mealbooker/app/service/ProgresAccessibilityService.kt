@@ -3099,7 +3099,7 @@ class ProgresAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Parses real reservation tickets scraped from PROGRES's "حجوزاتي" screen.
+     * Parses reservation tickets read on-screen from PROGRES's "حجوزاتي" screen.
      * Ticket pattern: [Date/Header] -> Meal -> Restaurant -> Directorate -> Ticket Code (UN...) -> "مؤكد".
      */
     private fun collectRawNodeTextLines(): List<String> {
