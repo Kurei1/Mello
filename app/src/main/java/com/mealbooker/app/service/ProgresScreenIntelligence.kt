@@ -34,6 +34,21 @@ data class ScannedNode(
         get() = bounds.width().coerceAtLeast(0).toLong() * bounds.height().coerceAtLeast(0).toLong()
 }
 
+internal data class NodeSnapshot(
+    val rawText: String,
+    val contentDesc: String = "",
+    val hintText: String = "",
+    val className: String = "",
+    val left: Int = 0,
+    val top: Int = 0,
+    val right: Int = 400,
+    val bottom: Int = 100,
+    val isEditable: Boolean = false
+) {
+    val width: Int get() = (right - left).coerceAtLeast(0)
+    val height: Int get() = (bottom - top).coerceAtLeast(0)
+}
+
 data class ScreenAnalysis(
     val screen: ProgresScreen,
     val popupKind: ProgresPopupKind = ProgresPopupKind.NONE,
@@ -213,6 +228,26 @@ object ProgresScreenIntelligence {
             collectNodesRecursive(r, scannedNodes, depth = 0)
         }
 
+        val snapshots = scannedNodes.map { sn ->
+            NodeSnapshot(
+                rawText = sn.rawText,
+                contentDesc = sn.contentDesc,
+                hintText = sn.hintText,
+                className = sn.className,
+                left = sn.bounds.left,
+                top = sn.bounds.top,
+                right = sn.bounds.right,
+                bottom = sn.bounds.bottom,
+                isEditable = sn.isEditable
+            )
+        }
+        return analyzeSnapshots(snapshots, scannedNodes)
+    }
+
+    internal fun analyzeSnapshots(
+        snapshots: List<NodeSnapshot>,
+        scannedNodes: List<ScannedNode> = emptyList()
+    ): ScreenAnalysis {
         // Preserve EXACT ordered lines (NO Set deduplication!) so repeated meal names ("الغداء"),
         // restaurant names, and "مؤكد" badges across multiple tickets on MY_BOOKINGS are NEVER dropped!
         val orderedLines = ArrayList<String>(128)
@@ -220,7 +255,7 @@ object ProgresScreenIntelligence {
         var editableCount = 0
         var progressBarCount = 0
 
-        for (sn in scannedNodes) {
+        for (sn in snapshots) {
             if (sn.isEditable || sn.className.contains("EditText", ignoreCase = true)) {
                 editableCount++
             }
@@ -249,10 +284,10 @@ object ProgresScreenIntelligence {
             matchLines.any { line -> targets.any { t -> line.contains(t, ignoreCase = true) } }
 
         // 1. Detect modal popup kind (can sit on top of BOOKING_PAGE or MY_BOOKINGS)
-        val hasPopupButton = scannedNodes.any { sn ->
+        val hasPopupButton = snapshots.any { sn ->
             val label = sn.rawText.ifBlank { sn.contentDesc }.trim()
             POPUP_OK_BUTTONS.any { ok -> label.equals(ok, ignoreCase = true) } &&
-                sn.bounds.width() in 40..900 && sn.bounds.height() in 30..320
+                sn.width in 40..900 && sn.height in 30..320
         }
         val popupKind = when {
             hasAnySubstr(POPUP_EXIT_CONFIRM_TEXTS) -> ProgresPopupKind.EXIT_CONFIRM
@@ -281,10 +316,10 @@ object ProgresScreenIntelligence {
         // 3a. Active 2FA Verification Code Entry Screen — must be checked BEFORE 2FA setup prompt & Login!
         // Note: "لصق الرمز" ("Paste code") appears on both the 2FA setup prompt and the 2FA code-entry screen, so never use it here.
         val hasTwoFaSkipBtn = hasAnyExact(Constants.TWO_FA_LATER_TEXTS) ||
-            scannedNodes.any { sn ->
+            snapshots.any { sn ->
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
                 Constants.TWO_FA_LATER_TEXTS.any { t -> lbl.equals(t, ignoreCase = true) || lbl.contains(t, ignoreCase = true) } &&
-                    sn.bounds.height() in 24..280
+                    sn.height in 24..280
             }
         val hasTwoFaSetupMarkers = hasAnySubstr(TWO_FA_SETUP_ONLY_MARKERS)
         val isTwoFaSetupScreen = hasTwoFaSkipBtn || hasTwoFaSetupMarkers
@@ -343,7 +378,7 @@ object ProgresScreenIntelligence {
                 hasAnySubstr(listOf("الغداء", "Déjeuner", "Lunch")) &&
                 hasAnySubstr(listOf("العشاء", "Dîner", "Dinner")))
         val hasConfirmBtn = hasAnyExact(Constants.CONFIRM_TEXTS) ||
-            scannedNodes.any { sn ->
+            snapshots.any { sn ->
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
                 Constants.CONFIRM_TEXTS.any { c -> lbl.equals(c, ignoreCase = true) }
             }
@@ -370,10 +405,10 @@ object ProgresScreenIntelligence {
         val hasPortalHomeCard = hasAnyExact(PORTAL_HOME_CARD_EXACT_TITLES) || hasAnySubstr(PORTAL_HOME_CARD_SUBTITLES)
         val hasPortalHomeMarkers = hasBottomTabBar || hasPortalHomeCard
 
-        val hasTopMyBookingsHeader = scannedNodes.any { sn ->
+        val hasTopMyBookingsHeader = snapshots.any { sn ->
             val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
             MY_BOOKINGS_HEADER_TITLES.any { title -> lbl.equals(title, ignoreCase = true) } &&
-                sn.bounds.top in 0..450
+                sn.top in 0..450
         }
 
         // Restaurant dropdown/sheet open detection:

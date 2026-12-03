@@ -107,7 +107,7 @@ object MelloLogger {
         }
     }
 
-    private fun sanitize(raw: String): String {
+    internal fun sanitize(raw: String): String {
         var out = raw.replace("\r", "")
         for (re in secretPatterns) {
             out = re.replace(out, "[REDACTED]")

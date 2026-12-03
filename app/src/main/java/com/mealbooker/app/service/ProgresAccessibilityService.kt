@@ -625,6 +625,10 @@ class ProgresAccessibilityService : AccessibilityService() {
     }
 
     fun startSessionWatch() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { startSessionWatch() }
+            return
+        }
         // Immediately reset any leftover auto-login or stale loop flags and adopt the fresh token!
         stepGeneration++
         handler.removeCallbacksAndMessages(null)
@@ -1922,7 +1926,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         if (liveNode != null) {
             val p = Pair(liveNode.bounds.exactCenterX(), liveNode.bounds.exactCenterY())
             val lbl = liveNode.rawText.ifBlank { liveNode.contentDesc }.trim()
-            Log.d(TAG, "Dynamic restaurant dropdown tracked live at $p (source=placeholder/selected, label='$lbl')")
+            Log.d(TAG, "Dynamic restaurant dropdown tracked live at $p (source=placeholder/selected)")
             MelloLogger.i("Booking", "Restaurant dropdown resolved via placeholder/selected at (${p.first.toInt()}, ${p.second.toInt()}) label='$lbl'")
             return p
         }
@@ -2134,9 +2138,6 @@ class ProgresAccessibilityService : AccessibilityService() {
                 val respectWorker = !(activeSessionToken?.bookAllAvailableDays ?: false)
                 Log.i(TAG, "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
                 MelloLogger.i("Prev", "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
-                liveTickets.forEachIndexed { idx, t ->
-                    Log.i(TAG, "  liveTicket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}'")
-                }
                 scope.launch {
                     val prevTickets = database.mealDao().getMirroredTicketsSync()
                     previousMirroredTickets = prevTickets
@@ -2153,7 +2154,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                     MelloLogger.i("Prev", "Planned ${plan.size} batch(es) from ${liveTickets.size} live ticket(s)")
                     plan.forEachIndexed { idx, b ->
                         val bMsg = "  batch[$idx]: meal=${b.meal.code} rest='${b.restaurant}' dates=${b.targetDatesIso}"
-                        Log.i(TAG, bMsg)
+                        Log.d(TAG, "  batch[$idx]: meal=${b.meal.code} dates=${b.targetDatesIso.size}")
                         MelloLogger.i("Prev", bMsg)
                     }
                     handler.post {
@@ -2434,7 +2435,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         } else null
         if (alreadySelectedNode != null) {
             val matchedLbl = alreadySelectedNode.rawText.ifBlank { alreadySelectedNode.contentDesc }.trim()
-            Log.d(TAG, "Restaurant '${batch.restaurant}' is already selected (node='$matchedLbl')")
+            Log.d(TAG, "Target restaurant is already selected")
             MelloLogger.i("Booking", "Restaurant '${batch.restaurant}' already selected (node='$matchedLbl')")
             onDone(true)
             return
@@ -2520,14 +2521,14 @@ class ProgresAccessibilityService : AccessibilityService() {
             if (match.bounds.width() > 20 && match.bounds.height() in 20..320 &&
                 match.bounds.exactCenterY() in 60f..(metrics.heightPixels - 60f)
             ) {
-                Log.d(TAG, "Tapping restaurant item physically at (${match.bounds.exactCenterX()}, ${match.bounds.exactCenterY()}): $clickedLabel")
+                Log.d(TAG, "Tapping matched restaurant item physically at (${match.bounds.exactCenterX()}, ${match.bounds.exactCenterY()})")
                 MelloLogger.i("Booking", "Tapping restaurant item '$clickedLabel' physically at (${match.bounds.exactCenterX().toInt()}, ${match.bounds.exactCenterY().toInt()})")
                 clickAt(match.bounds.exactCenterX(), match.bounds.exactCenterY()) {
                     postStep(600L) { onDone(true) }
                 }
             } else {
                 clickNodeOrParent(match.node)
-                Log.d(TAG, "Clicked restaurant node via accessibility: $clickedLabel")
+                Log.d(TAG, "Clicked matched restaurant node via accessibility")
                 MelloLogger.i("Booking", "Clicked restaurant node '$clickedLabel' via accessibility")
                 postStep(500L) { onDone(true) }
             }
@@ -2550,7 +2551,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
 
         if (scrollsLeft <= 0) {
-            Log.w(TAG, "Could not find restaurant '$targetRestaurant' after scrolling")
+            Log.w(TAG, "Could not find target restaurant after scrolling")
             onDone(false)
             return
         }
@@ -2922,7 +2923,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             Log.w(
                 TAG,
                 "Left MY_BOOKINGS while scrolling (screen=${analysis.screen}, reason=${analysis.confidenceReason}); " +
-                    "collected=${collectedTickets.size}, lines=${analysis.allLines.take(20)}"
+                    "collected=${collectedTickets.size}, lineCount=${analysis.allLines.size}"
             )
             MelloLogger.w(
                 "Prev",

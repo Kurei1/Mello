@@ -9,6 +9,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.mealbooker.app.BuildConfig
+import com.mealbooker.app.data.pref.SecurePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -63,6 +64,9 @@ object ServerChecker {
     private const val FIRESTORE_CHECK_COOLDOWN_MS = 24L * 60L * 60L * 1000L
     // Accept up to 6 MB (Supabase bucket limit) while keeping UI note at 5 MB
     const val MAX_ATTACHMENT_BYTES = 6L * 1024L * 1024L
+
+    @Volatile
+    private var inMemorySupabaseSession: SecurePreferences.StoredSupabaseSession? = null
 
     private val _pendingAdminReplyAlert = MutableStateFlow<AdminReplyAlert?>(null)
     val pendingAdminReplyAlert: StateFlow<AdminReplyAlert?> = _pendingAdminReplyAlert.asStateFlow()
@@ -183,11 +187,46 @@ object ServerChecker {
     private data class SupabaseSession(val accessToken: String, val userId: String)
 
     private suspend fun ensureSupabaseSession(context: Context, forceRefresh: Boolean = false): SupabaseSession {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cachedToken = prefs.getString(KEY_SUPA_ACCESS_TOKEN, "").orEmpty()
-        val cachedRefresh = prefs.getString(KEY_SUPA_REFRESH_TOKEN, "").orEmpty()
-        val cachedUid = prefs.getString(KEY_SUPA_USER_ID, "").orEmpty()
-        val expiresAt = prefs.getLong(KEY_SUPA_TOKEN_EXPIRES_AT, 0L)
+        val securePrefs = SecurePreferences(context)
+        val legacyPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (legacyPrefs.contains(KEY_SUPA_ACCESS_TOKEN) ||
+            legacyPrefs.contains(KEY_SUPA_REFRESH_TOKEN) ||
+            legacyPrefs.contains(KEY_SUPA_USER_ID) ||
+            legacyPrefs.contains(KEY_SUPA_TOKEN_EXPIRES_AT)
+        ) {
+            val legacyToken = legacyPrefs.getString(KEY_SUPA_ACCESS_TOKEN, "").orEmpty()
+            val legacyRefresh = legacyPrefs.getString(KEY_SUPA_REFRESH_TOKEN, "").orEmpty()
+            val legacyUid = legacyPrefs.getString(KEY_SUPA_USER_ID, "").orEmpty()
+            val legacyExp = legacyPrefs.getLong(KEY_SUPA_TOKEN_EXPIRES_AT, 0L)
+            if (securePrefs.readSupabaseSession().accessToken.isBlank() &&
+                (legacyToken.isNotBlank() || legacyRefresh.isNotBlank())
+            ) {
+                securePrefs.saveSupabaseSession(legacyToken, legacyRefresh, legacyUid, legacyExp)
+                inMemorySupabaseSession = SecurePreferences.StoredSupabaseSession(
+                    accessToken = legacyToken,
+                    refreshToken = legacyRefresh,
+                    userId = legacyUid,
+                    expiresAtMs = legacyExp
+                )
+            }
+            legacyPrefs.edit()
+                .remove(KEY_SUPA_ACCESS_TOKEN)
+                .remove(KEY_SUPA_REFRESH_TOKEN)
+                .remove(KEY_SUPA_USER_ID)
+                .remove(KEY_SUPA_TOKEN_EXPIRES_AT)
+                .commit()
+        }
+
+        val diskSession = securePrefs.readSupabaseSession()
+        val activeSession = if (diskSession.accessToken.isNotBlank() || diskSession.refreshToken.isNotBlank()) {
+            diskSession
+        } else {
+            inMemorySupabaseSession ?: diskSession
+        }
+        val cachedToken = activeSession.accessToken
+        val cachedRefresh = activeSession.refreshToken
+        val cachedUid = activeSession.userId
+        val expiresAt = activeSession.expiresAtMs
         val now = System.currentTimeMillis()
 
         if (!forceRefresh && cachedToken.isNotBlank() && cachedUid.isNotBlank() && (expiresAt == 0L || now < expiresAt - 60_000L)) {
@@ -222,12 +261,14 @@ object ServerChecker {
                     val uid = json.optJSONObject("user")?.optString("id", "").orEmpty().ifBlank { cachedUid }
                     val expiresIn = json.optLong("expires_in", 3600L)
                     if (token.isNotBlank() && uid.isNotBlank()) {
-                        prefs.edit()
-                            .putString(KEY_SUPA_ACCESS_TOKEN, token)
-                            .putString(KEY_SUPA_REFRESH_TOKEN, newRefresh)
-                            .putString(KEY_SUPA_USER_ID, uid)
-                            .putLong(KEY_SUPA_TOKEN_EXPIRES_AT, now + expiresIn * 1000L)
-                            .apply()
+                        val newExpiresAt = now + expiresIn * 1000L
+                        securePrefs.saveSupabaseSession(token, newRefresh, uid, newExpiresAt)
+                        inMemorySupabaseSession = SecurePreferences.StoredSupabaseSession(
+                            accessToken = token,
+                            refreshToken = newRefresh,
+                            userId = uid,
+                            expiresAtMs = newExpiresAt
+                        )
                         return SupabaseSession(token, uid)
                     }
                 } else {
@@ -257,12 +298,14 @@ object ServerChecker {
             val uid = json.optJSONObject("user")?.optString("id", "").orEmpty()
             val expiresIn = json.optLong("expires_in", 3600L)
             if (token.isNotBlank() && uid.isNotBlank()) {
-                prefs.edit()
-                    .putString(KEY_SUPA_ACCESS_TOKEN, token)
-                    .putString(KEY_SUPA_REFRESH_TOKEN, refresh)
-                    .putString(KEY_SUPA_USER_ID, uid)
-                    .putLong(KEY_SUPA_TOKEN_EXPIRES_AT, now + expiresIn * 1000L)
-                    .apply()
+                val newExpiresAt = now + expiresIn * 1000L
+                securePrefs.saveSupabaseSession(token, refresh, uid, newExpiresAt)
+                inMemorySupabaseSession = SecurePreferences.StoredSupabaseSession(
+                    accessToken = token,
+                    refreshToken = refresh,
+                    userId = uid,
+                    expiresAtMs = newExpiresAt
+                )
                 return SupabaseSession(token, uid)
             }
         } else {
@@ -508,7 +551,7 @@ object ServerChecker {
         var attSize: Long? = null
         if (attachmentUri != null) {
             val up = uploadBugAttachment(context, ticketId, attachmentUri)
-            if (up.isFailure) return@withContext Result.failure(up.exceptionOrNull()!!)
+            if (up.isFailure) return@withContext Result.failure(up.exceptionOrNull() ?: IllegalStateException("Attachment upload failed"))
             val (u, n, s) = up.getOrThrow()
             attUrl = u
             attName = n
@@ -630,7 +673,7 @@ object ServerChecker {
         var attSize: Long? = null
         if (attachmentUri != null) {
             val up = uploadBugAttachment(context, ticket.id, attachmentUri)
-            if (up.isFailure) return@withContext Result.failure(up.exceptionOrNull()!!)
+            if (up.isFailure) return@withContext Result.failure(up.exceptionOrNull() ?: IllegalStateException("Attachment upload failed"))
             val (u, n, s) = up.getOrThrow()
             attUrl = u
             attName = n

@@ -1499,6 +1499,7 @@ private fun MediaViewerDialog(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else if (isTextLog && textContent != null) {
+                        val currentText = textContent ?: ""
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1508,7 +1509,7 @@ private fun MediaViewerDialog(
                                 .verticalScroll(rememberScrollState())
                         ) {
                             Text(
-                                text = textContent!!,
+                                text = currentText,
                                 color = Color(0xFFE5E7EB),
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp,
@@ -1516,12 +1517,14 @@ private fun MediaViewerDialog(
                             )
                         }
                     } else if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap!!.asImageBitmap(),
-                            contentDescription = name,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        bitmap?.let { loadedBitmap ->
+                            Image(
+                                bitmap = loadedBitmap.asImageBitmap(),
+                                contentDescription = name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     } else if (loadError) {
                         val viewerLang = remember { SecurePreferences(context).appLanguage }
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {

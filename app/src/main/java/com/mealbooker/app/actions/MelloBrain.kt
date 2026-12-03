@@ -15,6 +15,7 @@ import com.mealbooker.app.service.NotificationHelper
 import com.mealbooker.app.service.ProgresAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -75,6 +76,16 @@ object MelloBrain {
         event: BrainEvent,
         dismissedUrgentDates: List<String>? = null
     ) {
+        runBlocking(Dispatchers.IO) {
+            onEventSuspend(context, event, dismissedUrgentDates)
+        }
+    }
+
+    suspend fun onEventSuspend(
+        context: Context,
+        event: BrainEvent,
+        dismissedUrgentDates: List<String>? = null
+    ): Unit = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
         Log.d(TAG, "Brain received event: $event")
 
@@ -82,18 +93,18 @@ object MelloBrain {
             BrainEvent.BOOT_COMPLETED -> {
                 BookingScheduler.scheduleDailyBooking(appCtx)
                 com.mealbooker.app.service.RemoteNotifSyncWorker.ensureScheduled(appCtx)
-                return
+                return@withContext
             }
 
             BrainEvent.USER_DISMISSED_REMINDER -> {
                 UserHabitLearner.recordMissed(appCtx)
                 val dates = dismissedUrgentDates
-                    ?: BookingAlertEvaluator.evaluateBlocking(appCtx).urgentDateIsos
+                    ?: BookingAlertEvaluator.evaluate(appCtx).urgentDateIsos
                 BookingAlertEvaluator.markDatesSettled(appCtx, dates)
                 BookingPlanner.clearPendingTodo(appCtx)
                 BookingScheduler.cancelRecheckLoop(appCtx)
                 cancelPendingAlertNotifications(appCtx)
-                return
+                return@withContext
             }
 
             BrainEvent.DELAY_BOOKING_5M -> {
@@ -101,37 +112,37 @@ object MelloBrain {
                 BookingScheduler.delayBookingBy5Minutes(appCtx)
                 val prefs = SecurePreferences(appCtx)
                 NotificationHelper.showPreBookingWarning(appCtx, prefs.appLanguage, isDelayed = true)
-                return
+                return@withContext
             }
 
             BrainEvent.MANUAL_BOOK_NOW -> {
                 UserHabitLearner.recordAnswered(appCtx)
                 cancelPendingAlertNotifications(appCtx)
                 BookingScheduler.triggerNow(appCtx, isManual = true)
-                return
+                return@withContext
             }
 
             BrainEvent.TOMORROW_MEALS_SUMMARY -> {
                 val prefs = SecurePreferences(appCtx)
                 if (prefs.notifyTomorrowSummary) {
-                    val lines = buildTomorrowBookedMealLines(appCtx, prefs.appLanguage)
+                    val lines = buildTomorrowBookedMealLinesSuspend(appCtx, prefs.appLanguage)
                     if (lines.isNotEmpty()) {
                         NotificationHelper.showTomorrowMealsSummary(appCtx, prefs.appLanguage, lines)
                     }
                 }
                 BookingScheduler.scheduleDailyBooking(appCtx)
-                return
+                return@withContext
             }
 
             else -> Unit
         }
 
-        val snap = captureSnapshot(appCtx)
+        val snap = captureSnapshotSuspend(appCtx)
 
         // Global Rule 1: If Mello is already actively booking right now, stay 100% quiet!
         if (snap.isBookingRunning) {
             Log.d(TAG, "Ignoring $event because a booking session is already running")
-            return
+            return@withContext
         }
 
         // Global Rule 2: If all active days' meals are already confirmed in History, go to sleep!
@@ -140,7 +151,7 @@ object MelloBrain {
             if (event in setOf(BrainEvent.SCHEDULED_BOOKING, BrainEvent.REMINDER_START, BrainEvent.DAY_ALARM)) {
                 BookingScheduler.scheduleDailyBooking(appCtx)
             }
-            return
+            return@withContext
         }
 
         when (event) {
@@ -400,13 +411,13 @@ object MelloBrain {
         nm.cancel(Constants.NOTIFICATION_ID_STATUS + 5) // Pre-booking warning
     }
 
-    private fun captureSnapshot(context: Context): BrainSnapshot {
+    private suspend fun captureSnapshotSuspend(context: Context): BrainSnapshot {
         val prefs = SecurePreferences(context)
         val todayWorkerConfig = BookingScheduler.getTodayEffectiveConfig(prefs)
         val alertConfig = BookingScheduler.getTodayAlertConfig(prefs)
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val isLocked = km?.isKeyguardLocked == true
-        val eval = BookingAlertEvaluator.evaluateBlocking(context)
+        val eval = BookingAlertEvaluator.evaluate(context)
         val hasMissing = eval.bookableDays.any { it.pendingMeals.isNotEmpty() }
         val isRunning = AutomationDispatcher.isBookingInProgress() ||
             (ProgresAccessibilityService.instance?.hasActiveBookingSession() == true)
@@ -425,8 +436,8 @@ object MelloBrain {
         )
     }
 
-    private fun buildTomorrowBookedMealLines(context: Context, lang: String): List<String> = try {
-        runBlocking(Dispatchers.IO) {
+    private suspend fun buildTomorrowBookedMealLinesSuspend(context: Context, lang: String): List<String> = withContext(Dispatchers.IO) {
+        try {
             val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
             val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
             val dom = cal.get(Calendar.DAY_OF_MONTH)
@@ -475,8 +486,8 @@ object MelloBrain {
                 }
                 "• $label — $rest"
             }
+        } catch (_: Exception) {
+            emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
     }
 }

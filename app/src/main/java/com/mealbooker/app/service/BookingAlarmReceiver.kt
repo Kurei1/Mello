@@ -3,14 +3,22 @@ package com.mealbooker.app.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.mealbooker.app.actions.BrainEvent
 import com.mealbooker.app.actions.MelloBrain
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Thin broadcast router that forwards every system alarm & notification action directly
  * to the single unified [MelloBrain] entity so nothing fires independently.
  */
 class BookingAlarmReceiver : BroadcastReceiver() {
+
+    private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
@@ -36,6 +44,18 @@ class BookingAlarmReceiver : BroadcastReceiver() {
         } else {
             null
         }
-        MelloBrain.onEvent(context, event, dismissedUrgentDates = dismissedDates)
+        val appCtx = context.applicationContext
+        val pendingResult = goAsync()
+        receiverScope.launch {
+            try {
+                withTimeoutOrNull(8_500L) {
+                    MelloBrain.onEventSuspend(appCtx, event, dismissedUrgentDates = dismissedDates)
+                }
+            } catch (e: Exception) {
+                Log.e("BookingAlarmReceiver", "Failed handling broadcast event $event", e)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 }

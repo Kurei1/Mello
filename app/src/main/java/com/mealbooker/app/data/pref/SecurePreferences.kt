@@ -12,7 +12,7 @@ import java.util.Calendar
 
 /**
  * Splits storage for maximum UI speed without sacrificing security:
- * - Only login credentials (`studentId`, `password`) are stored in EncryptedSharedPreferences.
+ * - Login credentials (`studentId`, `password`) and Supabase feedback session tokens live in EncryptedSharedPreferences.
  * - All non-sensitive app settings live in plain SharedPreferences (in-memory RAM cache, 0 AES calls).
  * - Automatically migrates existing non-credential settings out of the encrypted file once.
  */
@@ -23,6 +23,18 @@ class SecurePreferences(context: Context) {
         private const val LEGACY_FALLBACK_PREFS_NAME = "meal_booker_prefs_fallback"
         private const val KEY_MIGRATED_V1 = "migrated_non_creds_v1"
         private const val KEY_LEGACY_WIPED = "legacy_fallback_wiped_v1"
+        private const val KEY_SUPA_ACCESS_TOKEN = "supa_access_token"
+        private const val KEY_SUPA_REFRESH_TOKEN = "supa_refresh_token"
+        private const val KEY_SUPA_USER_ID = "supa_user_id"
+        private const val KEY_SUPA_TOKEN_EXPIRES_AT = "supa_token_expires_at"
+        private val ENCRYPTED_ONLY_KEYS = setOf(
+            "student_id",
+            "password",
+            KEY_SUPA_ACCESS_TOKEN,
+            KEY_SUPA_REFRESH_TOKEN,
+            KEY_SUPA_USER_ID,
+            KEY_SUPA_TOKEN_EXPIRES_AT
+        )
 
         @Volatile
         private var cachedPlainPrefs: SharedPreferences? = null
@@ -125,7 +137,7 @@ class SecurePreferences(context: Context) {
                     val plainEditor = plain.edit()
                     val encEditor = enc.edit()
                     for ((key, value) in allEnc) {
-                        if (key == "student_id" || key == "password") continue
+                        if (key in ENCRYPTED_ONLY_KEYS) continue
                         when (value) {
                             is String -> plainEditor.putString(key, value)
                             is Boolean -> plainEditor.putBoolean(key, value)
@@ -156,6 +168,38 @@ class SecurePreferences(context: Context) {
 
     val isSecureStorageAvailable: Boolean
         get() = encryptedPrefs != null
+
+    data class StoredSupabaseSession(
+        val accessToken: String = "",
+        val refreshToken: String = "",
+        val userId: String = "",
+        val expiresAtMs: Long = 0L
+    )
+
+    fun readSupabaseSession(): StoredSupabaseSession {
+        val enc = encryptedPrefs ?: return StoredSupabaseSession()
+        return StoredSupabaseSession(
+            accessToken = enc.getString(KEY_SUPA_ACCESS_TOKEN, "").orEmpty(),
+            refreshToken = enc.getString(KEY_SUPA_REFRESH_TOKEN, "").orEmpty(),
+            userId = enc.getString(KEY_SUPA_USER_ID, "").orEmpty(),
+            expiresAtMs = enc.getLong(KEY_SUPA_TOKEN_EXPIRES_AT, 0L)
+        )
+    }
+
+    fun saveSupabaseSession(
+        accessToken: String,
+        refreshToken: String,
+        userId: String,
+        expiresAtMs: Long
+    ): Boolean {
+        val enc = encryptedPrefs ?: return false
+        return enc.edit()
+            .putString(KEY_SUPA_ACCESS_TOKEN, accessToken)
+            .putString(KEY_SUPA_REFRESH_TOKEN, refreshToken)
+            .putString(KEY_SUPA_USER_ID, userId)
+            .putLong(KEY_SUPA_TOKEN_EXPIRES_AT, expiresAtMs)
+            .commit()
+    }
 
     fun saveCredentials(newStudentId: String, newPassword: String): Boolean {
         val enc = encryptedPrefs ?: return false

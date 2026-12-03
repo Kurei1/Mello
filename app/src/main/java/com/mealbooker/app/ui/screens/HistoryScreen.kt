@@ -301,11 +301,14 @@ fun HistoryScreen(mainViewModel: MainViewModel) {
             colors = colors,
             onSelect = { selected ->
                 pendingQuickBook = null
+                val dateIso = group.bookableDateIso ?: return@RestaurantPickerSheet
+                val dayNum = group.bookableDayOfMonth ?: return@RestaurantPickerSheet
+                val dayOfWeek = group.bookableDayOfWeek ?: return@RestaurantPickerSheet
                 val restaurant = selected.ifBlank { prefs.defaultRestaurant }
                 val batch = BookingBatch(
-                    targetDatesIso = listOf(group.bookableDateIso!!),
-                    dayNumbers = listOf(group.bookableDayOfMonth!!),
-                    dayOfWeeks = listOf(group.bookableDayOfWeek!!),
+                    targetDatesIso = listOf(dateIso),
+                    dayNumbers = listOf(dayNum),
+                    dayOfWeeks = listOf(dayOfWeek),
                     meal = meal,
                     restaurant = restaurant
                 )

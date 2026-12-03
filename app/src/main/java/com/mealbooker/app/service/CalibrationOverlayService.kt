@@ -584,7 +584,8 @@ class CalibrationOverlayService : Service() {
         }
 
         if (step.action == Action.HARVEST_LIST) {
-            finishListStep(service!!, lang)
+            val activeService = service ?: return
+            finishListStep(activeService, lang)
             return
         }
 
@@ -605,9 +606,10 @@ class CalibrationOverlayService : Service() {
         markerView.visibility = View.GONE
 
         if (step.action == Action.OPEN_LIST) {
+            val activeService = service ?: return
             val tvInstructionDesc = panelView.findViewById<TextView>(R.id.tvInstructionDesc)
             handler.postDelayed({
-                service!!.openRestaurantListWithRetry(
+                activeService.openRestaurantListWithRetry(
                     cx, cy, maxAttempts = 1,
                     onAttempt = { _, _ ->
                         tvInstructionDesc.text = T(
@@ -617,7 +619,7 @@ class CalibrationOverlayService : Service() {
                         ).get(lang)
                     },
                     onResult = { hasItems ->
-                        val names = service.stopHarvest()
+                        val names = activeService.stopHarvest()
                         if (hasItems && names.isNotEmpty()) {
                             calibrationStore.cachedRestaurantsOrdered = names
                             Toast.makeText(
