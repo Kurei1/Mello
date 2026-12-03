@@ -44,6 +44,7 @@ enum class ProgresScreen {
     NOT_IN_PROGRES,
     APP_LOCKED,
     LOGIN,
+    TWO_FA_CODE,
     TWO_FA,
     PORTAL_HOME,
     SERVICES_MENU,
@@ -110,6 +111,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         stepGeneration++
         handler.removeCallbacksAndMessages(null)
         AutomationDispatcher.cancelAll()
+        clearTwoFaCodeWait()
         activeSessionToken = null
         isExecutingBookingLoop = false
         isAutoLoginOnlyMode = false
@@ -149,6 +151,8 @@ class ProgresAccessibilityService : AccessibilityService() {
     private val INACTIVITY_STALL_TIMEOUT_MS = 95_000L
     private val MAX_APP_RELAUNCH_RECOVERIES = 4
     private val MAX_BOOKING_PAGE_REOPEN_ATTEMPTS = 3
+    private val TWO_FA_WAIT_DURATION_MS = 120_000L
+    private val TWO_FA_GRACE_DURATION_MS = 10_000L
 
     // Active session state + Self-healing phase tracker
     private var activeSessionToken: BookingToken? = null
@@ -156,6 +160,10 @@ class ProgresAccessibilityService : AccessibilityService() {
     private var isDryRunTestMode = false
     private var isManualTriggerMode = false
     private var isExecutingBookingLoop = false
+    private var isWaitingForTwoFaCode = false
+    private var isTwoFaGracePeriod = false
+    private var twoFaWaitDeadlineMs = 0L
+    private var twoFaLeftScreenTicks = 0
     private var sessionPhase: SessionPhase = SessionPhase.NAVIGATING_TO_BOOKING
     private var currentBatchIndex: Int = 0
     private var stepGeneration: Int = 0
@@ -177,6 +185,53 @@ class ProgresAccessibilityService : AccessibilityService() {
 
     private fun markProgress() {
         lastProgressTime = System.currentTimeMillis()
+    }
+
+    private fun clearTwoFaCodeWait() {
+        isWaitingForTwoFaCode = false
+        isTwoFaGracePeriod = false
+        twoFaWaitDeadlineMs = 0L
+        twoFaLeftScreenTicks = 0
+        workerHud?.hideActionButton()
+    }
+
+    private fun formatCountdownMmSs(remainingMs: Long): String {
+        val totalSec = ((remainingMs.coerceAtLeast(0L) + 999L) / 1000L).toInt()
+        val mins = totalSec / 60
+        val secs = totalSec % 60
+        return String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+
+    private fun startTwoFaCodeWait(isExtension: Boolean = false) {
+        isWaitingForTwoFaCode = true
+        isTwoFaGracePeriod = false
+        twoFaLeftScreenTicks = 0
+        twoFaWaitDeadlineMs = System.currentTimeMillis() + TWO_FA_WAIT_DURATION_MS
+        markProgress()
+        workerHud?.setContinueButtonVisible(true)
+        workerHud?.hideActionButton()
+
+        val fmt = formatCountdownMmSs(TWO_FA_WAIT_DURATION_MS)
+        showHud(
+            "أدخل رمز التحقق بخطوتين ($fmt)",
+            "Enter your 2FA code ($fmt)",
+            "Saisissez votre code 2FA ($fmt)"
+        )
+        MelloLogger.i("Booking", if (isExtension) "Extended 2FA code wait by 2 minutes" else "Detected 2FA verification code screen — pausing 2 minutes for user input")
+
+        if (!isExtension) {
+            val title = hudMsg(
+                "مطلوب رمز التحقق (2FA)",
+                "2FA Verification Required",
+                "Code 2FA requis"
+            )
+            val body = hudMsg(
+                "أدخل رمز التحقق بخطوتين داخل تطبيق بروقرس خلال دقيقتين ليستكمل ميلو الحجز تلقائياً.",
+                "Enter your 2FA code in PROGRES within 2 minutes so Mello can resume booking automatically.",
+                "Saisissez votre code 2FA dans PROGRES sous 2 minutes pour que Mello reprenne la réservation."
+            )
+            showNotification(title, body)
+        }
     }
 
     /**
@@ -205,6 +260,7 @@ class ProgresAccessibilityService : AccessibilityService() {
     private fun adoptPendingTokenIfPresent(): Boolean {
         val token = AutomationDispatcher.consumeToken() ?: return false
         stepGeneration++
+        clearTwoFaCodeWait()
         activeSessionToken = token
         isAutoLoginOnlyMode = token.isAutoLoginOnly
         isDryRunTestMode = token.isDryRunTest
@@ -304,7 +360,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         dismissNotificationShadeIfNeeded()
 
         if (appRelaunchRecoveriesUsed >= 2 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            // Recovery #2+: clear PROGRES from Recents first so a frozen/bad React Native state is wiped fresh!
+            // Recovery #2+: clear PROGRES from Recents first so a frozen/unresponsive app UI state is reset cleanly!
             showHud(
                 "تنظيف بروقرس من التطبيقات الأخيرة وإعادة فتحه (${appRelaunchRecoveriesUsed}/$MAX_APP_RELAUNCH_RECOVERIES)...",
                 "Clearing PROGRES from Recents & reopening fresh (${appRelaunchRecoveriesUsed}/$MAX_APP_RELAUNCH_RECOVERIES)...",
@@ -382,6 +438,106 @@ class ProgresAccessibilityService : AccessibilityService() {
             }
 
             val now = System.currentTimeMillis()
+
+            // Pause automation cleanly while user enters manual 2FA verification code (even if switching to Authenticator/Email)
+            if (isWaitingForTwoFaCode) {
+                markProgress()
+                outsideProgresTicks = 0
+                if (isProgresInForeground()) {
+                    val analysis = try {
+                        analyzeCurrentScreen()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val curScreen = analysis?.screen
+                    val verifiedAndProceeded = curScreen == ProgresScreen.PORTAL_HOME ||
+                        curScreen == ProgresScreen.SERVICES_MENU ||
+                        curScreen == ProgresScreen.BOOKING_PAGE ||
+                        curScreen == ProgresScreen.MY_BOOKINGS ||
+                        curScreen == ProgresScreen.OTHER_TAB ||
+                        curScreen == ProgresScreen.TWO_FA
+                    if (verifiedAndProceeded) {
+                        twoFaLeftScreenTicks++
+                        if (twoFaLeftScreenTicks >= 2) {
+                            MelloLogger.i("Booking", "2FA code accepted (screen=$curScreen) — resuming booking")
+                            clearTwoFaCodeWait()
+                            workerHud?.setContinueButtonVisible(true)
+                            lastActionTime = 0L
+                            showHud(
+                                "تم التحقق من الرمز ✓ استكمال الحجز...",
+                                "2FA verified ✓ Resuming booking...",
+                                "2FA vérifiée ✓ Reprise de la réservation..."
+                            )
+                            try {
+                                analysis?.let { processScreen(it) }
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error resuming after 2FA code", e)
+                            }
+                            handler.postDelayed(this, 480L)
+                            return
+                        }
+                    } else {
+                        twoFaLeftScreenTicks = 0
+                    }
+                } else {
+                    twoFaLeftScreenTicks = 0
+                }
+
+                val remainingMs = twoFaWaitDeadlineMs - now
+                if (!isTwoFaGracePeriod) {
+                    if (remainingMs > 0L) {
+                        val fmt = formatCountdownMmSs(remainingMs)
+                        showHud(
+                            "أدخل رمز التحقق بخطوتين ($fmt)",
+                            "Enter your 2FA code ($fmt)",
+                            "Saisissez votre code 2FA ($fmt)"
+                        )
+                    } else {
+                        isTwoFaGracePeriod = true
+                        twoFaWaitDeadlineMs = now + TWO_FA_GRACE_DURATION_MS
+                        val extendLabel = hudMsg(
+                            "ما زلت أحاول الحصول على الرمز (+2 د)",
+                            "I'm still trying to get the code (+2m)",
+                            "J'essaie encore d'obtenir le code (+2 min)"
+                        )
+                        workerHud?.showActionButton(extendLabel) {
+                            startTwoFaCodeWait(isExtension = true)
+                        }
+                        showHud(
+                            "انتهى الوقت — سينتهي الحجز خلال 10 ث...",
+                            "Time up — stopping in 10s unless extended...",
+                            "Temps écoulé — arrêt dans 10s..."
+                        )
+                    }
+                } else {
+                    if (remainingMs > 0L) {
+                        val sec = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+                        showHud(
+                            "سينتهي الانتظار خلال ${sec} ث — هل ما زلت تحاول؟",
+                            "Stopping in ${sec}s — still getting the code?",
+                            "Arrêt dans ${sec}s — toujours en attente du code ?"
+                        )
+                    } else {
+                        clearTwoFaCodeWait()
+                        MelloLogger.w("Booking", "2FA code wait timed out after 10s grace period — stopping booking")
+                        val stopTitle = hudMsg(
+                            "انتهت مهلة رمز التحقق ⚠️",
+                            "2FA verification timed out ⚠️",
+                            "Délai 2FA dépassé ⚠️"
+                        )
+                        val stopMsg = hudMsg(
+                            "لم يتم إدخال رمز التحقق بخطوتين في الوقت المحدد، لذلك تم إيقاف الحجز.",
+                            "2FA code was not entered in time, so booking stopped.",
+                            "Le code 2FA n'a pas été saisi à temps, la réservation a été arrêtée."
+                        )
+                        finishSession(false, stopMsg, customTitle = stopTitle)
+                        return
+                    }
+                }
+                handler.postDelayed(this, 480L)
+                return
+            }
+
             // Inactivity stall watchdog (replaces the old broken 90s total-session timeout!)
             if (lastProgressTime > 0L && now - lastProgressTime > INACTIVITY_STALL_TIMEOUT_MS) {
                 Log.w(TAG, "Session stalled for >95s in phase=$sessionPhase; attempting self-heal")
@@ -472,6 +628,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         // Immediately reset any leftover auto-login or stale loop flags and adopt the fresh token!
         stepGeneration++
         handler.removeCallbacksAndMessages(null)
+        clearTwoFaCodeWait()
         activeSessionToken = null
         isAutoLoginOnlyMode = false
         isDryRunTestMode = false
@@ -1050,6 +1207,11 @@ class ProgresAccessibilityService : AccessibilityService() {
             return
         }
 
+        // While waiting for manual 2FA code entry, sessionWatchRunnable owns detection & countdown
+        if (isWaitingForTwoFaCode) {
+            return
+        }
+
         // If user is in manual Calibration/Recorder mode, NEVER auto-run background login or booking!
         if (CalibrationOverlayService.isRecordingActive) {
             return
@@ -1121,7 +1283,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         val screen = analysis.screen
         if (screen == ProgresScreen.NOT_IN_PROGRES) return
 
-        // Hide "Continue Later" ONLY on the 2FA screen (so it never overlaps "لاحقاً") and keep it steady everywhere else!
+        // Hide "Continue Later" ONLY on the 2FA setup prompt so it never overlaps "لاحقاً"
         if (!isAutoLoginOnlyMode && activeSessionToken != null) {
             workerHud?.setContinueButtonVisible(screen != ProgresScreen.TWO_FA)
         }
@@ -1153,7 +1315,16 @@ class ProgresAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Screen 1: 2FA Prompt — evaluated BEFORE Login; strictly ONE live action per tick (no blind delayed taps!)
+        // Screen 1a: Active 2FA Verification Code Entry -> pause and give user 2 minutes (+ extend option)
+        if (!isAutoLoginOnlyMode && screen == ProgresScreen.TWO_FA_CODE) {
+            if (!isWaitingForTwoFaCode) {
+                startTwoFaCodeWait(isExtension = false)
+            }
+            lastActionTime = now
+            return
+        }
+
+        // Screen 1b: Optional 2FA Setup Prompt — evaluated BEFORE Login; strictly ONE live action per tick (no blind delayed taps!)
         if (!isAutoLoginOnlyMode && screen == ProgresScreen.TWO_FA) {
             if (analysis.progressBarCount > 0) {
                 showHud("انتظار تحميل شاشة المصادقة...", "Waiting for 2FA screen...", "Chargement 2FA...")
@@ -1545,6 +1716,7 @@ class ProgresAccessibilityService : AccessibilityService() {
     private fun finishDryRunTest() {
         stepGeneration++
         handler.removeCallbacks(sessionWatchRunnable)
+        clearTwoFaCodeWait()
         activeSessionToken = null
         isAutoLoginOnlyMode = false
         isDryRunTestMode = false
@@ -2076,6 +2248,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                 ProgresScreen.OTHER_TAB,
                 ProgresScreen.APP_LOCKED,
                 ProgresScreen.LOGIN,
+                ProgresScreen.TWO_FA_CODE,
                 ProgresScreen.TWO_FA -> {
                     // Hand control back to sessionWatchRunnable's navigator to walk back into BOOKING_PAGE!
                     Log.w(TAG, "ensureOnBookingPage saw ${analysis.screen}; handing back to navigator to re-enter")
@@ -3479,6 +3652,7 @@ class ProgresAccessibilityService : AccessibilityService() {
         val wasManual = isManualTriggerMode
         stepGeneration++
         handler.removeCallbacks(sessionWatchRunnable)
+        clearTwoFaCodeWait()
         activeSessionToken = null
         isExecutingBookingLoop = false
         isAutoLoginOnlyMode = false
@@ -3618,6 +3792,7 @@ class ProgresAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         handler.removeCallbacks(sessionWatchRunnable)
+        clearTwoFaCodeWait()
         activeSessionToken = null
         isDryRunTestMode = false
         isExecutingBookingLoop = false

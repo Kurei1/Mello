@@ -90,7 +90,7 @@ fun TermsDisclaimerScreen(
             ),
             TermsPoint(
                 heading = "تسجيل الدخول والمصادقة الثنائية (2FA)",
-                body = "أثناء الحجز، قد يضغط Mello على «لاحقاً» في شاشة إعداد المصادقة الثنائية ويسجّل الدخول بكلمة المرور المحفوظة بدلاً من البصمة. ملاحظة: إذا كانت المصادقة الثنائية (2FA) مفعّلة مسبقاً على حسابك في PROGRES فلن يعمل الحجز التلقائي."
+                body = "أثناء الحجز، قد يضغط Mello على «لاحقاً» في شاشة تذكير المصادقة الثنائية ويسجّل الدخول بكلمة المرور المحفوظة بدلاً من البصمة. وإذا كانت المصادقة الثنائية (2FA) مفعّلة على حسابك في PROGRES، يتوقف Mello مؤقتاً ويمنحك مؤقتاً لمدة دقيقتين (مع خيار التمديد) لإدخال الرمز يدوياً ثم يستأنف الحجز تلقائياً."
             ),
             TermsPoint(
                 heading = "خصوصية محلية بالكامل",
@@ -120,7 +120,7 @@ fun TermsDisclaimerScreen(
             ),
             TermsPoint(
                 heading = "Connexion et double authentification (2FA)",
-                body = "Pendant la réservation, Mello peut appuyer sur « Plus tard » sur l'écran de configuration 2FA et se connecter avec votre mot de passe enregistré au lieu de l'empreinte. Remarque : si la 2FA est déjà activée sur votre compte PROGRES, la réservation automatique ne fonctionnera pas."
+                body = "Pendant la réservation, Mello peut appuyer sur « Plus tard » sur l'écran d'invitation 2FA et se connecter avec votre mot de passe enregistré au lieu de l'empreinte. Si la 2FA est activée sur votre compte PROGRES, Mello se met en pause avec un minuteur de 2 minutes (prolongeable) pour vous laisser saisir le code manuellement, puis reprend automatiquement."
             ),
             TermsPoint(
                 heading = "Confidentialité locale",
@@ -150,7 +150,7 @@ fun TermsDisclaimerScreen(
             ),
             TermsPoint(
                 heading = "Login & Two-Factor (2FA) note",
-                body = "During booking, Mello may tap \"Later\" on the two-factor setup screen and log in with your saved password instead of fingerprint. Note: if you already have 2FA enabled on your PROGRES account, automated booking will not work."
+                body = "During booking, Mello may tap \"Later\" on an optional 2FA setup prompt and log in with your saved password instead of fingerprint. If 2FA is enabled on your PROGRES account, Mello pauses with an extendable 2-minute countdown so you can enter your code manually, then resumes booking automatically."
             ),
             TermsPoint(
                 heading = "Local-only privacy",

@@ -57,6 +57,7 @@ data class ScreenAnalysis(
         isRestaurantPickerOpen -> "قائمة المطاعم"
         screen == ProgresScreen.APP_LOCKED -> "شاشة القفل"
         screen == ProgresScreen.LOGIN -> "تسجيل الدخول"
+        screen == ProgresScreen.TWO_FA_CODE -> "رمز التحقق بخطوتين"
         screen == ProgresScreen.TWO_FA -> "المصادقة الثنائية"
         screen == ProgresScreen.PORTAL_HOME -> "الرئيسية"
         screen == ProgresScreen.SERVICES_MENU -> "الخدمات الجامعية"
@@ -133,6 +134,22 @@ object ProgresScreenIntelligence {
         "المصادقة الثنائية", "تفعيل المصادقة الثنائية", "ثنائية العوامل", "تحمي حسابك",
         "Two-factor authentication", "Two-factor verification", "2FA protects your account",
         "Double authentification", "Authentification à deux facteurs"
+    )
+    private val TWO_FA_CODE_VERIFY_BTN_MARKERS = listOf(
+        "التحقق من الرمز",
+        "Vérifier le code",
+        "Verify code"
+    )
+    private val TWO_FA_CODE_TITLE_MARKERS = listOf(
+        "التحقق بخطوتين",
+        "Vérification en deux étapes",
+        "Two-factor verification"
+    )
+    private val TWO_FA_SETUP_ONLY_MARKERS = listOf(
+        "تفعيل المصادقة الثنائية", "Google Authenticator", "Authy",
+        "امسح رمز الاستجابة السريعة", "أدخل هذا الرمز يدوياً", "أدخل الرمز المُنشأ للتأكيد",
+        "Enable Two-Factor", "Enable two-factor", "Scan this QR",
+        "Activer la double authentification", "Activer l'authentification", "Scannez ce code QR"
     )
     private val APP_LOCK_EXACT_MARKERS = listOf(
         "التطبيق مقفل", "افتح القفل ببصمتك", "افتح القفل للمتابعة",
@@ -261,15 +278,33 @@ object ProgresScreenIntelligence {
             )
         }
 
-        // 3. 2FA Screen — MUST be evaluated BEFORE Login!
-        // Why: 2FA explanatory text often mentions "تسجيل الدخول", which previously tricked Login detection.
-        val hasTwoFaHeader = hasAnySubstr(TWO_FA_STRONG_MARKERS) || hasAnySubstr(Constants.TWO_FA_TITLES)
+        // 3a. Active 2FA Verification Code Entry Screen — must be checked BEFORE 2FA setup prompt & Login!
+        // Note: "لصق الرمز" ("Paste code") appears on both the 2FA setup prompt and the 2FA code-entry screen, so never use it here.
         val hasTwoFaSkipBtn = hasAnyExact(Constants.TWO_FA_LATER_TEXTS) ||
             scannedNodes.any { sn ->
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
                 Constants.TWO_FA_LATER_TEXTS.any { t -> lbl.equals(t, ignoreCase = true) || lbl.contains(t, ignoreCase = true) } &&
                     sn.bounds.height() in 24..280
             }
+        val hasTwoFaSetupMarkers = hasAnySubstr(TWO_FA_SETUP_ONLY_MARKERS)
+        val isTwoFaSetupScreen = hasTwoFaSkipBtn || hasTwoFaSetupMarkers
+        val hasTwoFaCodeVerifyBtn = hasAnySubstr(TWO_FA_CODE_VERIFY_BTN_MARKERS)
+        val hasTwoFaCodeTitle = hasAnySubstr(TWO_FA_CODE_TITLE_MARKERS)
+        if (!isTwoFaSetupScreen && (hasTwoFaCodeVerifyBtn || hasTwoFaCodeTitle)) {
+            return ScreenAnalysis(
+                screen = ProgresScreen.TWO_FA_CODE,
+                popupKind = popupKind,
+                editableCount = editableCount,
+                progressBarCount = progressBarCount,
+                allLines = allLines,
+                nodes = scannedNodes,
+                confidenceReason = if (hasTwoFaCodeVerifyBtn) "two_fa_code_verify_btn" else "two_fa_code_title"
+            )
+        }
+
+        // 3b. Optional 2FA Setup Prompt ("Later" / "لاحقاً") — MUST be evaluated BEFORE Login!
+        // Why: 2FA explanatory text often mentions "تسجيل الدخول", which previously tricked Login detection.
+        val hasTwoFaHeader = hasAnySubstr(TWO_FA_STRONG_MARKERS) || hasAnySubstr(Constants.TWO_FA_TITLES)
         val hasUsernameHint = hasAnySubstr(Constants.USERNAME_HINTS)
         if (hasTwoFaHeader || (hasTwoFaSkipBtn && !hasUsernameHint && editableCount < 2 && !hasAnySubstr(Constants.BOOKING_PAGE_TEXTS))) {
             return ScreenAnalysis(

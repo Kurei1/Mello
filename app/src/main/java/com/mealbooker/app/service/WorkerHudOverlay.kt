@@ -38,11 +38,16 @@ class WorkerHudOverlay(
     private var edgeRootView: FrameLayout? = null
     private var continueRootView: TextView? = null
     private var continueLayoutParams: WindowManager.LayoutParams? = null
+    private var actionRootView: TextView? = null
+    private var pendingActionLabel: String? = null
+    private var pendingActionClick: (() -> Unit)? = null
     private var statusText: TextView? = null
     private var pulseAnimator: ValueAnimator? = null
     private var isShowing = false
     @Volatile
     private var isSyntheticTapInProgress = false
+    @Volatile
+    private var continueBtnVisible = true
     private var lastMessage: String = ""
     private var lastContinueLabel: String = "Continue Later"
 
@@ -90,7 +95,90 @@ class WorkerHudOverlay(
                 if (lastMessage.isNotBlank()) {
                     attachOverlay(lastMessage, lastContinueLabel)
                 }
+            } else {
+                val lbl = pendingActionLabel
+                val clk = pendingActionClick
+                if (lbl != null && clk != null && (actionRootView == null || actionRootView?.isAttachedToWindow == false)) {
+                    attachActionButtonLocked(lbl, clk)
+                }
             }
+        }
+    }
+
+    fun showActionButton(label: String, onClick: () -> Unit) {
+        pendingActionLabel = label
+        pendingActionClick = onClick
+        mainHandler.post {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                return@post
+            }
+            attachActionButtonLocked(label, onClick)
+        }
+    }
+
+    fun hideActionButton() {
+        pendingActionLabel = null
+        pendingActionClick = null
+        mainHandler.post {
+            detachActionButtonQuietly()
+        }
+    }
+
+    private fun detachActionButtonQuietly() {
+        actionRootView?.let { view ->
+            try { windowManager.removeView(view) } catch (_: Exception) {}
+        }
+        actionRootView = null
+    }
+
+    private fun attachActionButtonLocked(label: String, onClick: () -> Unit) {
+        val existing = actionRootView
+        if (existing != null && existing.isAttachedToWindow) {
+            existing.text = label
+            existing.setOnClickListener { onClick.invoke() }
+            return
+        }
+        detachActionButtonQuietly()
+        val density = context.resources.displayMetrics.density
+        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        val btnView = TextView(context).apply {
+            text = label
+            setTextColor(Color.parseColor("#ECFDF5"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            val padH = (20 * density).toInt()
+            val padV = (10 * density).toInt()
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24 * density
+                setColor(Color.parseColor("#EC052E16"))
+                setStroke((1.5f * density).toInt(), Color.parseColor("#10B981"))
+            }
+            elevation = 12 * density
+            isClickable = true
+            setOnClickListener { onClick.invoke() }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            layoutType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (102 * density).toInt()
+        }
+        try {
+            windowManager.addView(btnView, params)
+            actionRootView = btnView
+        } catch (_: Exception) {
         }
     }
 
@@ -103,6 +191,7 @@ class WorkerHudOverlay(
         continueRootView?.let { view ->
             try { windowManager.removeView(view) } catch (_: Exception) {}
         }
+        detachActionButtonQuietly()
         edgeRootView = null
         continueRootView = null
         continueLayoutParams = null
@@ -115,6 +204,7 @@ class WorkerHudOverlay(
      * never overlaps "لاحقاً", and visible everywhere else with zero flashing!).
      */
     fun setContinueButtonVisible(visible: Boolean) {
+        continueBtnVisible = visible
         isSyntheticTapInProgress = !visible
         val applyBlock = {
             val view = continueRootView
@@ -134,6 +224,10 @@ class WorkerHudOverlay(
 
     fun hide() {
         lastMessage = ""
+        continueBtnVisible = true
+        isSyntheticTapInProgress = false
+        pendingActionLabel = null
+        pendingActionClick = null
         mainHandler.post {
             detachViewsQuietly()
         }
@@ -235,6 +329,7 @@ class WorkerHudOverlay(
                 }
                 elevation = 12 * density
                 isClickable = true
+                visibility = if (continueBtnVisible) View.VISIBLE else View.GONE
                 setOnClickListener {
                     if (isSyntheticTapInProgress) return@setOnClickListener
                     onContinueLater.invoke()
