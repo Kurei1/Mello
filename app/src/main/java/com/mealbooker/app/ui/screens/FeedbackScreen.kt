@@ -1405,26 +1405,36 @@ private fun MediaViewerDialog(
     val lower = (url + " " + name).lowercase(Locale.US)
     val isVideo = lower.contains(".mp4") || lower.contains(".mov") || lower.contains(".mkv") ||
         lower.contains(".webm") || lower.contains(".3gp") || lower.contains(".avi")
+    val isTextLog = lower.endsWith(".txt") || lower.endsWith(".log") ||
+        lower.contains(".txt?") || lower.contains(".log?")
 
+    var resolvedUrl by remember(url) { mutableStateOf<String?>(null) }
     var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var isLoading by remember(url) { mutableStateOf(!isVideo) }
+    var textContent by remember(url) { mutableStateOf<String?>(null) }
+    var isLoading by remember(url) { mutableStateOf(true) }
     var loadError by remember(url) { mutableStateOf(false) }
 
-    if (!isVideo) {
-        LaunchedEffect(url) {
-            isLoading = true
-            loadError = false
+    LaunchedEffect(url) {
+        isLoading = true
+        loadError = false
+        val signed = ServerChecker.resolveAttachmentUrl(context, url)
+        resolvedUrl = signed
+        if (isTextLog) {
+            val txt = ServerChecker.fetchTextAttachment(context, signed)
+            textContent = txt
+            loadError = txt == null
+        } else if (!isVideo) {
             val bmp = withContext(Dispatchers.IO) {
                 try {
-                    URL(url).openStream().use { BitmapFactory.decodeStream(it) }
+                    URL(signed).openStream().use { BitmapFactory.decodeStream(it) }
                 } catch (_: Exception) {
                     null
                 }
             }
             bitmap = bmp
             loadError = bmp == null
-            isLoading = false
         }
+        isLoading = false
     }
 
     Dialog(
@@ -1459,7 +1469,7 @@ private fun MediaViewerDialog(
                     }
                     IconButton(onClick = {
                         try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resolvedUrl ?: url)))
                         } catch (_: Exception) {}
                     }) {
                         Icon(Icons.Default.OpenInBrowser, contentDescription = "Open Externally", tint = BlueLight)
@@ -1470,14 +1480,16 @@ private fun MediaViewerDialog(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isVideo) {
+                    if (isLoading || (isVideo && resolvedUrl == null)) {
+                        CircularProgressIndicator(color = BlueLight)
+                    } else if (isVideo && resolvedUrl != null) {
                         AndroidView(
                             factory = { ctx ->
                                 VideoView(ctx).apply {
                                     val controller = MediaController(ctx)
                                     controller.setAnchorView(this)
                                     setMediaController(controller)
-                                    setVideoURI(Uri.parse(url))
+                                    setVideoURI(Uri.parse(resolvedUrl))
                                     setOnPreparedListener { mp ->
                                         mp.isLooping = true
                                         start()
@@ -1486,8 +1498,23 @@ private fun MediaViewerDialog(
                             },
                             modifier = Modifier.fillMaxSize()
                         )
-                    } else if (isLoading) {
-                        CircularProgressIndicator(color = BlueLight)
+                    } else if (isTextLog && textContent != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF111827))
+                                .padding(12.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(
+                                text = textContent!!,
+                                color = Color(0xFFE5E7EB),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                            )
+                        }
                     } else if (bitmap != null) {
                         Image(
                             bitmap = bitmap!!.asImageBitmap(),
@@ -1509,7 +1536,7 @@ private fun MediaViewerDialog(
                             )
                             Button(onClick = {
                                 try {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resolvedUrl ?: url)))
                                 } catch (_: Exception) {}
                             }) {
                                 Text(

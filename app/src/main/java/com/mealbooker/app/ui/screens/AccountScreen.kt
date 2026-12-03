@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -394,6 +395,7 @@ fun AccountScreen(
     }
 
     var feedbackInitialCategory by remember { mutableStateOf<com.mealbooker.app.data.feedback.TicketCategory?>(null) }
+    val menuScrollState = rememberScrollState()
 
     if (currentPage == SettingsPage.Notifications) {
         NotificationsScreen(onBack = onBackFromSubPage)
@@ -422,12 +424,15 @@ fun AccountScreen(
         return
     }
 
+    val subPageScrollState = remember(currentPage) { ScrollState(0) }
+    val activeScrollState = if (currentPage == SettingsPage.Menu) menuScrollState else subPageScrollState
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(activeScrollState)
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         when (currentPage) {
@@ -965,9 +970,17 @@ fun AccountScreen(
 
                         Button(
                             onClick = {
-                                prefs.studentId = studentId.trim()
-                                prefs.password = password
-                                Toast.makeText(context, strings.credentialsSaved, Toast.LENGTH_SHORT).show()
+                                val saved = prefs.saveCredentials(studentId.trim(), password)
+                                val toastMsg = if (saved) {
+                                    strings.credentialsSaved
+                                } else {
+                                    when (currentLangCode) {
+                                        "ar" -> "تعذر التشفير الآمن على هذا الجهاز — لم يتم حفظ كلمة المرور"
+                                        "fr" -> "Chiffrement sécurisé indisponible sur cet appareil — mot de passe non enregistré"
+                                        else -> "Secure Keystore encryption unavailable on this device — password was not saved"
+                                    }
+                                }
+                                Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
                             shape = RoundedCornerShape(10.dp),
@@ -2115,9 +2128,9 @@ fun AccountScreen(
                             )
                             Text(
                                 text = trAbout(
-                                    "No ads, no trackers. Your PROGRES login info is encrypted locally via Android Keystore and never leaves your device.",
-                                    "Sans publicité, sans traqueurs. Vos identifiants PROGRES sont chiffrés localement via Android Keystore et ne quittent jamais votre appareil.",
-                                    "بدون إعلانات أو تتبع. بيانات دخولك لـ PROGRES مشفّرة محلياً عبر Android Keystore ولا تغادر جهازك أبداً."
+                                    "No ads. Your PROGRES login info is encrypted locally via Android Keystore and never leaves your device. Mello is unofficial (not affiliated with MESRS or ONOU), registers installs once (hashed IP, country), and sends diagnostic logs only with bug reports.",
+                                    "Sans publicité. Vos identifiants PROGRES sont chiffrés localement via Android Keystore et ne quittent jamais votre appareil. Mello est non officiel (non affilié au MESRS ni à l'ONOU), enregistre l'installation une fois (IP hachée, pays) et n'envoie les journaux qu'avec les signalements de bugs.",
+                                    "بدون إعلانات. بيانات دخولك لـ PROGRES مشفّرة محلياً عبر Android Keystore ولا تغادر جهازك أبداً. Mello تطبيق غير رسمي (غير تابع لـ MESRS أو ONOU)، يسجّل التثبيت مرة واحدة (IP مشفّر والبلد) ولا يرسل السجلات إلا مع بلاغات الأخطاء."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,

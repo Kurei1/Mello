@@ -86,13 +86,13 @@ object BookingPlanner {
         .replace('آ', 'ا')
         .lowercase(Locale.ROOT)
 
-    fun normalizeRestaurantName(name: String): String = name
+    fun normalizeRestaurantName(name: String): String = normalizeDigits(name)
         .replace('أ', 'ا')
         .replace('إ', 'ا')
         .replace('آ', 'ا')
         .replace('ة', 'ه')
         .replace('ى', 'ي')
-        .replace(Regex("[-،,._•/]+"), " ")
+        .replace(Regex("[-،,._•/…]+"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
         .lowercase(Locale.ROOT)
@@ -100,8 +100,13 @@ object BookingPlanner {
     fun restaurantsMatch(a: String, b: String): Boolean {
         val na = normalizeRestaurantName(a)
         val nb = normalizeRestaurantName(b)
-        if (na.isBlank() || nb.isBlank()) return true
-        return na == nb || na.contains(nb) || nb.contains(na)
+        if (na.isBlank() || nb.isBlank()) return false
+        if (na == nb) return true
+        val shorter = if (na.length <= nb.length) na else nb
+        val longer = if (na.length <= nb.length) nb else na
+        if (shorter.length < 8) return false
+        if (shorter.split(' ').size < 2) return false
+        return longer.contains(shorter) && shorter.length * 10 >= longer.length * 7
     }
 
     fun ticketMatchesDate(rawDate: String, dateIso: String, dayOfMonth: Int, month1Based: Int): Boolean {

@@ -136,9 +136,9 @@ object MelloUpdateManager {
 
     // Edit these release notes before pushing each new update so users who update see what was fixed!
     private fun currentReleaseNotes(lang: String): String = when (lang) {
-        "ar" -> "• إصلاح نافذة التأكيد (OK) بعد الحجز التي كانت تتسبب في إعادة تشغيل PROGRES بدلاً من إغلاقها بسلاسة\n• منع بدء المعايرة قبل حفظ بيانات الدخول لـ PROGRES"
-        "fr" -> "• Correction du popup de confirmation « OK » après la réservation qui relançait PROGRES au lieu de se fermer proprement\n• Empêche le démarrage de la calibration tant que les identifiants PROGRES ne sont pas enregistrés"
-        else -> "• Fixed post-booking OK confirmation popup causing PROGRES to restart instead of closing cleanly\n• Prevented calibration from starting before PROGRES login credentials are saved"
+        "ar" -> "• إصلاح مشكلة تخطي فتح قائمة المطاعم أثناء «احجز الآن» عند تطابق رقم اليوم مع رقم الإقامة (مثل 5 و15)\n• إزالة الشريط الداكن الفارغ فوق شريط التنقل السفلي في صفحتي الحجوزات والإعدادات\n• فصل موضع التمرير بين قائمة الإعدادات والصفحات الفرعية (مثل حول التطبيق)\n• تعزيز الخصوصية والأمان: إزالة رموز التذاكر من السجلات وجعل السجلات المرفوعة خاصة وإزالة التخزين الاحتياطي غير المشفّر وتحديث الشروط"
+        "fr" -> "• Correction du bug qui sautait l'ouverture de la liste des restaurants lors de « Réserver » quand un numéro de jour correspondait au nom du restaurant\n• Suppression de la bande sombre au-dessus de la barre de navigation dans Mes réservations et Paramètres\n• Séparation du défilement entre le menu Paramètres et les sous-pages (comme À propos)\n• Confidentialité et sécurité : suppression des codes de ticket des journaux, envoi privé des logs, suppression du repli en clair et mise à jour des conditions"
+        else -> "• Fixed Book Now skipping the restaurant dropdown when a day number or label partially matched a restaurant name (e.g. day 5 matching residence 15)\n• Removed the dark gap strip above the bottom navigation bar on My Reservations & Settings\n• Separated scroll state between Settings menu and sub-pages (such as About)\n• Privacy & security: removed ticket codes from logs, switched log uploads to private authenticated URLs, removed plaintext password fallback, and updated Terms"
     }
 
     /**

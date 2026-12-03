@@ -162,21 +162,25 @@ object ProgresScreenIntelligence {
         windows: List<AccessibilityWindowInfo> = emptyList()
     ): ScreenAnalysis {
         val roots = LinkedHashSet<AccessibilityNodeInfo>()
-        var useOnlyPrimaryRoot = false
+        var primaryIsLarge = false
+        var primaryLayer = Int.MIN_VALUE
         if (primaryRoot != null && primaryRoot.packageName?.toString() == Constants.TARGET_PACKAGE) {
             val primaryBounds = Rect()
             primaryRoot.getBoundsInScreen(primaryBounds)
-            if (primaryBounds.width() >= 600 && primaryBounds.height() >= 1200) {
-                useOnlyPrimaryRoot = true
-            }
+            primaryIsLarge = primaryBounds.width() >= 600 && primaryBounds.height() >= 1200
+            primaryLayer = windows.firstOrNull { w ->
+                val r = w.root
+                r != null && (r == primaryRoot || (w.isFocused && r.packageName?.toString() == Constants.TARGET_PACKAGE))
+            }?.layer ?: Int.MIN_VALUE
             roots.add(primaryRoot)
         }
-        if (!useOnlyPrimaryRoot) {
-            for (w in windows) {
-                val r = w.root ?: continue
-                if (r.packageName?.toString() == Constants.TARGET_PACKAGE) {
-                    roots.add(r)
-                }
+        for (w in windows) {
+            val r = w.root ?: continue
+            if (r.packageName?.toString() != Constants.TARGET_PACKAGE) continue
+            val isAbovePrimary = primaryLayer != Int.MIN_VALUE && w.layer > primaryLayer
+            val isPopupWindow = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+            if (!primaryIsLarge || isAbovePrimary || isPopupWindow) {
+                roots.add(r)
             }
         }
 
@@ -343,8 +347,10 @@ object ProgresScreenIntelligence {
         val restaurantItemLikes = allLines.count { line ->
             line.contains("الإقامة الجامعية") || line.contains("الاقامة الجامعية") ||
                 line.contains("المطعم المركزي") || line.contains("مطعم جامعي") ||
+                line.contains("المجمع الجامعي") || line.contains("القطب الجامعي") ||
                 line.contains("Résidence universitaire", ignoreCase = true) ||
-                line.contains("Restaurant universitaire", ignoreCase = true)
+                line.contains("Restaurant universitaire", ignoreCase = true) ||
+                line.contains("Restaurant central", ignoreCase = true)
         }
         val isLikelyMyBookings = !hasPortalHomeMarkers &&
             (hasStandaloneMyBookingsTitle || hasTopMyBookingsHeader || hasTicketCode || hasConfirmedBadge || isEmptyBookings)

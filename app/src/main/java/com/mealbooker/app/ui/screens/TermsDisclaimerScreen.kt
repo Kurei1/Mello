@@ -28,7 +28,7 @@ import java.util.Locale
 
 object TermsStore {
     private const val PREFS_NAME = "mello_terms_prefs"
-    private const val KEY_ACCEPTED = "terms_accepted_v1"
+    private const val KEY_ACCEPTED = "terms_accepted_v2"
 
     fun isAccepted(context: Context): Boolean =
         context.applicationContext
@@ -81,12 +81,24 @@ fun TermsDisclaimerScreen(
     val points = when (selectedLang) {
         "ar" -> listOf(
             TermsPoint(
+                heading = "تطبيق غير رسمي ومستقل",
+                body = "تطبيق Mello هو أداة طلابية غير رسمية ومستقلة، وليس تابعاً لوزارة التعليم العالي والبحث العلمي (MESRS) أو الديوان الوطني للخدمات الجامعية (ONOU) أو فريق PROGRES الرسمي."
+            ),
+            TermsPoint(
                 heading = "بدون حقن أو هندسة عكسية",
                 body = "لا يقوم Mello بأي حقن برمجي أو تعديل أو هندسة عكسية لتطبيق PROGRES الأصلي؛ كل ما يفعله هو استخدام صلاحية إمكانية الوصول التي تمنحها له لتنفيذ ماكرو تلقائي على الشاشة."
             ),
             TermsPoint(
+                heading = "تسجيل الدخول والمصادقة الثنائية (2FA)",
+                body = "أثناء الحجز، قد يضغط Mello على «لاحقاً» في شاشة إعداد المصادقة الثنائية ويسجّل الدخول بكلمة المرور المحفوظة بدلاً من البصمة. ملاحظة: إذا كانت المصادقة الثنائية (2FA) مفعّلة مسبقاً على حسابك في PROGRES فلن يعمل الحجز التلقائي."
+            ),
+            TermsPoint(
                 heading = "خصوصية محلية بالكامل",
                 body = "بيانات دخولك تبقى مشفّرة داخل جهازك ولا تغادره أبداً."
+            ),
+            TermsPoint(
+                heading = "إحصاءات التثبيت وسجلات الأخطاء",
+                body = "يسجّل Mello التثبيت مرة واحدة فقط (عنوان IP مجزّأ/مشفّر والبلد فقط) لحساب التثبيتات، ولا تُرسل سجلات التشخيص (بدون بيانات دخول أو رموز تذاكر) إلا عندما تختار إرفاقها مع بلاغ عن خطأ."
             ),
             TermsPoint(
                 heading = "عدم مقاطعة الهاتف أثناء الحجز",
@@ -99,12 +111,24 @@ fun TermsDisclaimerScreen(
         )
         "fr" -> listOf(
             TermsPoint(
+                heading = "Application non officielle et indépendante",
+                body = "Mello est un outil étudiant non officiel et indépendant, non affilié au MESRS, à l'ONOU ni à l'équipe officielle PROGRES."
+            ),
+            TermsPoint(
                 heading = "Aucune modification ni rétro-ingénierie",
                 body = "Mello n'injecte aucun code et ne modifie pas l'application officielle PROGRES. Il utilise uniquement l'autorisation d'accessibilité que vous accordez pour exécuter une macro à l'écran (en appuyant sur les mêmes boutons que vous)."
             ),
             TermsPoint(
+                heading = "Connexion et double authentification (2FA)",
+                body = "Pendant la réservation, Mello peut appuyer sur « Plus tard » sur l'écran de configuration 2FA et se connecter avec votre mot de passe enregistré au lieu de l'empreinte. Remarque : si la 2FA est déjà activée sur votre compte PROGRES, la réservation automatique ne fonctionnera pas."
+            ),
+            TermsPoint(
                 heading = "Confidentialité locale",
                 body = "Vos identifiants restent chiffrés sur votre appareil et ne le quittent jamais."
+            ),
+            TermsPoint(
+                heading = "Comptage des installations et journaux de bugs",
+                body = "Mello enregistre les installations une seule fois (IP hachée et pays uniquement) et n'envoie les journaux de diagnostic (sans identifiants ni codes de ticket) qu'avec vos signalements de bugs."
             ),
             TermsPoint(
                 heading = "Ne pas toucher pendant la réservation",
@@ -117,12 +141,24 @@ fun TermsDisclaimerScreen(
         )
         else -> listOf(
             TermsPoint(
+                heading = "Unofficial & independent app",
+                body = "Mello is an unofficial, independent tool and is not affiliated with MESRS, ONOU, or the official PROGRES team."
+            ),
+            TermsPoint(
                 heading = "No hacking or reverse engineering",
                 body = "Mello does not inject code into, modify, or reverse-engineer the official PROGRES app. It only uses the Accessibility permission you grant to run an on-screen macro (tapping the same buttons you would)."
             ),
             TermsPoint(
+                heading = "Login & Two-Factor (2FA) note",
+                body = "During booking, Mello may tap \"Later\" on the two-factor setup screen and log in with your saved password instead of fingerprint. Note: if you already have 2FA enabled on your PROGRES account, automated booking will not work."
+            ),
+            TermsPoint(
                 heading = "Local-only privacy",
                 body = "Your login info stays encrypted on your device and never leaves it."
+            ),
+            TermsPoint(
+                heading = "Install stats & bug report logs",
+                body = "Mello registers installs once (hashed IP and country only) and sends diagnostic logs (without credentials or ticket codes) only when you attach them to a bug report."
             ),
             TermsPoint(
                 heading = "Do not interfere while booking",

@@ -319,17 +319,18 @@ object ServerChecker {
 
             val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
             val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val objectPath = "$APP_ID/$ticketId/${UUID.randomUUID().toString().take(8)}_$safeName"
-            val bearer = ensureSupabaseBearer(context)
+            val session = ensureSupabaseSession(context)
+            val objectPath = "$APP_ID/${session.userId}/$ticketId/${UUID.randomUUID().toString().take(8)}_$safeName"
+            val encodedPath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 
-            val uploadUrl = "$supaUrl/storage/v1/object/$BUCKET_NAME/$objectPath"
+            val uploadUrl = "$supaUrl/storage/v1/object/$BUCKET_NAME/$encodedPath"
             val conn = (URL(uploadUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15000
                 readTimeout = 20000
                 doOutput = true
                 setRequestProperty("apikey", supaKey)
-                setRequestProperty("Authorization", "Bearer $bearer")
+                setRequestProperty("Authorization", "Bearer ${session.accessToken}")
                 setRequestProperty("Content-Type", mimeType)
                 setRequestProperty("x-upsert", "true")
             }
@@ -343,8 +344,8 @@ object ServerChecker {
             }
             conn.disconnect()
 
-            val publicUrl = "$supaUrl/storage/v1/object/public/$BUCKET_NAME/$objectPath"
-            Result.success(Triple(publicUrl, displayName, bytes.size.toLong()))
+            val privateUrl = "$supaUrl/storage/v1/object/authenticated/$BUCKET_NAME/$encodedPath"
+            Result.success(Triple(privateUrl, displayName, bytes.size.toLong()))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -363,16 +364,17 @@ object ServerChecker {
                 return@withContext Result.failure(IllegalStateException("Supabase storage is not configured."))
             }
             val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val objectPath = "$APP_ID/$ticketId/${UUID.randomUUID().toString().take(8)}_$safeName"
-            val bearer = ensureSupabaseBearer(context)
-            val uploadUrl = "$supaUrl/storage/v1/object/$BUCKET_NAME/$objectPath"
+            val session = ensureSupabaseSession(context)
+            val objectPath = "$APP_ID/${session.userId}/$ticketId/${UUID.randomUUID().toString().take(8)}_$safeName"
+            val encodedPath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+            val uploadUrl = "$supaUrl/storage/v1/object/$BUCKET_NAME/$encodedPath"
             val conn = (URL(uploadUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15000
                 readTimeout = 20000
                 doOutput = true
                 setRequestProperty("apikey", supaKey)
-                setRequestProperty("Authorization", "Bearer $bearer")
+                setRequestProperty("Authorization", "Bearer ${session.accessToken}")
                 setRequestProperty("Content-Type", "text/plain; charset=utf-8")
                 setRequestProperty("x-upsert", "true")
             }
@@ -382,11 +384,103 @@ object ServerChecker {
             if (code !in 200..299) {
                 return@withContext Result.failure(IllegalStateException("Log upload failed ($code)"))
             }
-            val encodedPath = objectPath.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-            val publicUrl = "$supaUrl/storage/v1/object/public/$BUCKET_NAME/$encodedPath"
-            Result.success(Triple(publicUrl, safeName, bytes.size.toLong()))
+            val privateUrl = "$supaUrl/storage/v1/object/authenticated/$BUCKET_NAME/$encodedPath"
+            Result.success(Triple(privateUrl, safeName, bytes.size.toLong()))
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    suspend fun resolveAttachmentUrl(context: Context, rawUrl: String): String = withContext(Dispatchers.IO) {
+        val supaUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val supaKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (supaUrl.isBlank() || supaKey.isBlank()) return@withContext rawUrl
+        val authPrefix = "$supaUrl/storage/v1/object/authenticated/"
+        val pubPrefix = "$supaUrl/storage/v1/object/public/"
+        val remainder = when {
+            rawUrl.startsWith(authPrefix) -> rawUrl.removePrefix(authPrefix)
+            rawUrl.startsWith(pubPrefix) -> rawUrl.removePrefix(pubPrefix)
+            else -> return@withContext rawUrl
+        }.substringBefore("?")
+
+        val slashIdx = remainder.indexOf('/')
+        if (slashIdx <= 0 || slashIdx >= remainder.length - 1) return@withContext rawUrl
+        val bucket = remainder.substring(0, slashIdx)
+        val restPath = remainder.substring(slashIdx + 1)
+        val signEndpoint = "$supaUrl/storage/v1/object/sign/$bucket/$restPath"
+
+        fun requestSign(bearer: String): Pair<Int, String> {
+            val conn = (URL(signEndpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 8000
+                readTimeout = 10000
+                doOutput = true
+                setRequestProperty("apikey", supaKey)
+                setRequestProperty("Authorization", "Bearer $bearer")
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            return try {
+                conn.outputStream.use { it.write("""{"expiresIn":300}""".toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val body = if (code in 200..299) {
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } else {
+                    ""
+                }
+                code to body
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        try {
+            var session = ensureSupabaseSession(context)
+            var (code, body) = requestSign(session.accessToken)
+            if (code == 401 || code == 403) {
+                session = ensureSupabaseSession(context, forceRefresh = true)
+                val retry = requestSign(session.accessToken)
+                code = retry.first
+                body = retry.second
+            }
+            if (code in 200..299 && body.isNotBlank()) {
+                val signed = JSONObject(body).optString("signedURL", "")
+                if (signed.isNotBlank()) {
+                    return@withContext when {
+                        signed.startsWith("http://") || signed.startsWith("https://") -> signed
+                        signed.startsWith("/storage/v1/") -> "$supaUrl$signed"
+                        signed.startsWith("/") -> "$supaUrl/storage/v1$signed"
+                        else -> "$supaUrl/storage/v1/$signed"
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        rawUrl
+    }
+
+    suspend fun fetchTextAttachment(context: Context, rawUrl: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val targetUrl = resolveAttachmentUrl(context, rawUrl)
+            val supaKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+            val needsAuth = targetUrl.contains("/storage/v1/object/authenticated/")
+            val bearer = if (needsAuth) ensureSupabaseSession(context).accessToken else null
+            val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 15000
+                if (needsAuth && bearer != null && supaKey.isNotBlank()) {
+                    setRequestProperty("apikey", supaKey)
+                    setRequestProperty("Authorization", "Bearer $bearer")
+                }
+            }
+            try {
+                if (conn.responseCode !in 200..299) return@withContext null
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

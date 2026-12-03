@@ -47,7 +47,9 @@ object MelloLogger {
 
     private val secretPatterns = listOf(
         Regex("""(?i)(password|passwd|pwd|pass|token|apikey|api_key|bearer|authorization|secret)\s*[:=]\s*\S+"""),
-        Regex("""(?i)\b(sb_publishable_[A-Za-z0-9._-]+|eyJ[A-Za-z0-9._-]{20,}|ghp_[A-Za-z0-9]+|gho_[A-Za-z0-9]+)\b""")
+        Regex("""(?i)\b(sb_publishable_[A-Za-z0-9._-]+|eyJ[A-Za-z0-9._-]{20,}|ghp_[A-Za-z0-9]+|gho_[A-Za-z0-9]+)\b"""),
+        Regex("""\bUN[A-Za-z0-9]{8,}\b"""),
+        Regex("""(?i)TICKET:[^|\s'"]+""")
     )
 
     fun init(context: Context) {
@@ -159,7 +161,7 @@ object MelloLogger {
         val allLines = mutableListOf<String>()
         for (f in recentFiles) {
             allLines.add("--- File: ${f.name} ---")
-            runCatching { allLines.addAll(f.readLines()) }
+            runCatching { allLines.addAll(f.readLines().map { sanitize(it) }) }
         }
 
         val errLines = allLines.filter { it.contains("| [ERR] |") || it.contains("| [CRASH] |") }
@@ -183,7 +185,7 @@ object MelloLogger {
         sb.appendLine("Calibrated  : $calibDone")
         sb.appendLine("Generated   : ${tsFmt.get()?.format(Date())}")
         sb.appendLine("Summary     : Errors=${errLines.size} | Crashes=$crashCount | Warnings=$warnCount")
-        sb.appendLine("Privacy     : Sanitized (no student ID, password, or tokens included)")
+        sb.appendLine("Privacy     : Sanitized (no student ID, password, ticket codes, or tokens included)")
         sb.appendLine()
 
         if (errLines.isNotEmpty()) {

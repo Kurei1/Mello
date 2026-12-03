@@ -96,7 +96,7 @@ fun HistoryScreen(mainViewModel: MainViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
     ) {
         // Header: My Reservations + Confirmed Tickets Count Pill
         Row(
@@ -172,6 +172,9 @@ fun HistoryScreen(mainViewModel: MainViewModel) {
             }
         } else {
             LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {

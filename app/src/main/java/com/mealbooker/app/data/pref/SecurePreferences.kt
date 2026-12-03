@@ -2,8 +2,11 @@ package com.mealbooker.app.data.pref
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.mealbooker.app.data.log.MelloLogger
+import java.security.KeyStore
 import java.time.LocalDate
 import java.util.Calendar
 
@@ -17,7 +20,9 @@ class SecurePreferences(context: Context) {
     companion object {
         private const val PLAIN_PREFS_NAME = "meal_booker_settings"
         private const val ENCRYPTED_PREFS_NAME = "meal_booker_secure_prefs"
+        private const val LEGACY_FALLBACK_PREFS_NAME = "meal_booker_prefs_fallback"
         private const val KEY_MIGRATED_V1 = "migrated_non_creds_v1"
+        private const val KEY_LEGACY_WIPED = "legacy_fallback_wiped_v1"
 
         @Volatile
         private var cachedPlainPrefs: SharedPreferences? = null
@@ -33,27 +38,80 @@ class SecurePreferences(context: Context) {
             }
         }
 
-        private fun getEncryptedPrefs(context: Context): SharedPreferences {
-            return cachedEncryptedPrefs ?: synchronized(this) {
-                cachedEncryptedPrefs ?: run {
+        private fun wipeLegacyFallbackPrefs(context: Context, plain: SharedPreferences) {
+            if (plain.getBoolean(KEY_LEGACY_WIPED, false)) return
+            synchronized(this) {
+                if (plain.getBoolean(KEY_LEGACY_WIPED, false)) return
+                runCatching {
                     val appCtx = context.applicationContext
-                    val created = try {
-                        val masterKey = MasterKey.Builder(appCtx)
-                            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                            .build()
-                        EncryptedSharedPreferences.create(
-                            appCtx,
-                            ENCRYPTED_PREFS_NAME,
-                            masterKey,
-                            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                        )
-                    } catch (e: Exception) {
-                        appCtx.getSharedPreferences("meal_booker_prefs_fallback", Context.MODE_PRIVATE)
+                    appCtx.getSharedPreferences(LEGACY_FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .clear()
+                        .commit()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        appCtx.deleteSharedPreferences(LEGACY_FALLBACK_PREFS_NAME)
                     }
-                    cachedEncryptedPrefs = created
-                    created
                 }
+                plain.edit().putBoolean(KEY_LEGACY_WIPED, true).apply()
+            }
+        }
+
+        private fun createEncryptedPrefs(appCtx: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(appCtx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                appCtx,
+                ENCRYPTED_PREFS_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+
+        private fun resetCorruptedKeystoreAndPrefs(appCtx: Context) {
+            runCatching {
+                appCtx.getSharedPreferences(ENCRYPTED_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    appCtx.deleteSharedPreferences(ENCRYPTED_PREFS_NAME)
+                }
+            }
+            runCatching {
+                val ks = KeyStore.getInstance("AndroidKeyStore")
+                ks.load(null)
+                if (ks.containsAlias(MasterKey.DEFAULT_MASTER_KEY_ALIAS)) {
+                    ks.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+                }
+            }
+        }
+
+        private fun getEncryptedPrefs(context: Context): SharedPreferences? {
+            cachedEncryptedPrefs?.let { return it }
+            return synchronized(this) {
+                cachedEncryptedPrefs?.let { return@synchronized it }
+                val appCtx = context.applicationContext
+                val created = try {
+                    createEncryptedPrefs(appCtx)
+                } catch (_: Exception) {
+                    resetCorruptedKeystoreAndPrefs(appCtx)
+                    try {
+                        createEncryptedPrefs(appCtx)
+                    } catch (e2: Exception) {
+                        MelloLogger.e(
+                            "Security",
+                            "Android Keystore unavailable; refusing plaintext credential storage",
+                            e2
+                        )
+                        null
+                    }
+                }
+                if (created != null) {
+                    cachedEncryptedPrefs = created
+                }
+                created
             }
         }
 
@@ -62,7 +120,7 @@ class SecurePreferences(context: Context) {
             synchronized(this) {
                 if (plain.getBoolean(KEY_MIGRATED_V1, false)) return
                 try {
-                    val enc = getEncryptedPrefs(context)
+                    val enc = getEncryptedPrefs(context) ?: return
                     val allEnc = enc.all
                     val plainEditor = plain.edit()
                     val encEditor = enc.edit()
@@ -88,21 +146,41 @@ class SecurePreferences(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val plainPrefs: SharedPreferences = getPlainPrefs(appContext).also {
+        wipeLegacyFallbackPrefs(appContext, it)
         migrateNonCredentialsIfNeeded(appContext, it)
     }
 
-    // Lazily opened ONLY when studentId or password is read/written
-    private val encryptedPrefs: SharedPreferences
+    // Lazily opened ONLY when studentId or password is read/written (null if Keystore unavailable)
+    private val encryptedPrefs: SharedPreferences?
         get() = getEncryptedPrefs(appContext)
+
+    val isSecureStorageAvailable: Boolean
+        get() = encryptedPrefs != null
+
+    fun saveCredentials(newStudentId: String, newPassword: String): Boolean {
+        val enc = encryptedPrefs ?: return false
+        return try {
+            enc.edit()
+                .putString("student_id", newStudentId)
+                .putString("password", newPassword)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     // --- ENCRYPTED CREDENTIALS ONLY ---
     var studentId: String
-        get() = encryptedPrefs.getString("student_id", "") ?: ""
-        set(value) = encryptedPrefs.edit().putString("student_id", value).apply()
+        get() = encryptedPrefs?.getString("student_id", "") ?: ""
+        set(value) {
+            encryptedPrefs?.edit()?.putString("student_id", value)?.apply()
+        }
 
     var password: String
-        get() = encryptedPrefs.getString("password", "") ?: ""
-        set(value) = encryptedPrefs.edit().putString("password", value).apply()
+        get() = encryptedPrefs?.getString("password", "") ?: ""
+        set(value) {
+            encryptedPrefs?.edit()?.putString("password", value)?.apply()
+        }
 
     // --- PLAIN IN-MEMORY SETTINGS (0 AES CALLS) ---
     var defaultRestaurant: String

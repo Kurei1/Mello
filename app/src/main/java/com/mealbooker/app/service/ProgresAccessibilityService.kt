@@ -742,14 +742,31 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
         markProgress()
         onAttempt?.invoke(attempt, maxAttempts)
+        val targetPoint = when {
+            attempt == 1 -> Pair(x, y)
+            attempt == 2 -> {
+                val metrics = resources.displayMetrics
+                val saved = calibration.getPoint(CalibrationStore.KEY_RESTAURANT_DROPDOWN)
+                val fb = Pair(
+                    saved?.x ?: (540f * metrics.widthPixels / 1080f),
+                    saved?.y ?: (860f * metrics.heightPixels / 2400f)
+                )
+                if (kotlin.math.abs(fb.first - x) > 8f || kotlin.math.abs(fb.second - y) > 8f) fb
+                else resolveDynamicRestaurantDropdownPoint(analyzeCurrentScreen())
+            }
+            else -> resolveDynamicRestaurantDropdownPoint(analyzeCurrentScreen())
+        }
+        val tx = targetPoint.first
+        val ty = targetPoint.second
         showHud(
             "فتح قائمة المطاعم (محاولة $attempt/$maxAttempts)...",
             "Opening restaurant list (attempt $attempt/$maxAttempts)...",
             "Ouverture de la liste (tentative $attempt/$maxAttempts)..."
         )
-        Log.d(TAG, "Tapping calibrated restaurant dropdown directly (attempt $attempt/$maxAttempts) at ($x, $y)")
-        // Tap the calibrated dropdown coordinate directly so it never hits the non-clickable label above it
-        clickAt(x, y) {
+        Log.d(TAG, "Tapping restaurant dropdown (attempt $attempt/$maxAttempts) at ($tx, $ty)")
+        MelloLogger.i("Booking", "Opening restaurant list attempt $attempt/$maxAttempts at (${tx.toInt()}, ${ty.toInt()})")
+        // Tap the resolved dropdown coordinate directly so it never hits the non-clickable label above it
+        clickAt(tx, ty) {
             // Wait 2s pacing, then check/countdown for list items to load
             countdownBeforeCheckingList(x, y, attempt, maxAttempts, waitSec = 2, onAttempt = onAttempt, onResult = onResult)
         }
@@ -836,17 +853,26 @@ class ProgresAccessibilityService : AccessibilityService() {
         harvestedTexts.clear()
         collectNewTexts()
         val noDataMarkers = listOf("no data found", "لا توجد بيانات", "aucune donnée")
+        val placeholderHints = listOf(
+            "اختر مطعم", "اختر مطعماً", "اختر مطعما", "اختر المطعم",
+            "choose restaurant", "choose a restaurant",
+            "select restaurant", "select a restaurant",
+            "choisir un restaurant", "sélectionner un restaurant"
+        )
         val hasNoDataMessage = harvestedTexts.any { txt ->
             val lower = txt.lowercase()
             noDataMarkers.any { lower.contains(it) }
         }
         val validItems = harvestedTexts.filterNot { txt ->
             val lower = txt.lowercase()
-            noDataMarkers.any { lower.contains(it) } || txt == "اختر مطعم"
+            noDataMarkers.any { lower.contains(it) } ||
+                placeholderHints.any { h -> lower.contains(h) }
         }
+        val screenNow = analyzeCurrentScreen()
 
-        if (validItems.isNotEmpty() && !hasNoDataMessage) {
-            Log.d(TAG, "Restaurant list loaded with ${validItems.size} visible items")
+        if (!hasNoDataMessage && (validItems.isNotEmpty() || screenNow.isRestaurantPickerOpen)) {
+            Log.d(TAG, "Restaurant list loaded with ${validItems.size} visible items (pickerOpen=${screenNow.isRestaurantPickerOpen})")
+            MelloLogger.i("Booking", "Restaurant list loaded (${validItems.size} new items, pickerOpen=${screenNow.isRestaurantPickerOpen})")
             showHud(
                 "تم تحميل قائمة المطاعم (${validItems.size} عناصر)، جاري التحديد...",
                 "Restaurant list loaded (${validItems.size} items), selecting...",
@@ -871,6 +897,7 @@ class ProgresAccessibilityService : AccessibilityService() {
 
         if (attempt < maxAttempts) {
             Log.w(TAG, "Restaurant list empty/no-data on attempt $attempt (noData=$hasNoDataMessage), closing and retrying...")
+            MelloLogger.w("Booking", "Restaurant list empty/no-data on attempt $attempt (noData=$hasNoDataMessage), retrying")
             showHud(
                 "القائمة فارغة — إغلاق وإعادة المحاولة (${attempt + 1}/$maxAttempts)...",
                 "List empty — closing and retrying (${attempt + 1}/$maxAttempts)...",
@@ -1692,29 +1719,72 @@ class ProgresAccessibilityService : AccessibilityService() {
             saved?.x ?: (540f * metrics.widthPixels / 1080f),
             saved?.y ?: (860f * metrics.heightPixels / 2400f)
         )
-        val dropdownHints = listOf("اختر مطعم", "اختر المطعم", "Choose a restaurant", "Choose restaurant", "Choisir un restaurant")
+        val dropdownHints = listOf(
+            "اختر مطعم", "اختر مطعماً", "اختر مطعما", "اختر المطعم",
+            "Choose a restaurant", "Choose restaurant",
+            "Select a restaurant", "Select restaurant",
+            "Choisir un restaurant", "Sélectionner un restaurant"
+        )
+        val headerLabels = listOf("المطعم", "مطعم", "Restaurant", "الوجبة", "Repas", "Meal")
         val cached = calibration.cachedRestaurantsOrdered
         val maxY = (metrics.heightPixels * 0.80f).toInt()
 
-        // 1. Prefer exact placeholder ("اختر مطعم") or a currently-selected cached restaurant inside the form
+        // 1. Prefer placeholder ("اختر مطعم") or a currently-selected cached restaurant inside the form
         val liveNode = analysis.nodes
             .filter { sn ->
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
-                if (lbl.isBlank() || sn.bounds.top < 120 || sn.bounds.bottom > maxY) return@filter false
-                if (sn.bounds.width() < 120 || sn.bounds.height() !in 32..280) return@filter false
+                if (lbl.isBlank() || headerLabels.any { h -> lbl.equals(h, ignoreCase = true) }) return@filter false
+                if (sn.bounds.top < 120 || sn.bounds.bottom > maxY) return@filter false
+                if (sn.bounds.width() < 100 || sn.bounds.height() !in 32..280) return@filter false
                 val matchesPlaceholder = dropdownHints.any { h -> lbl.contains(h, ignoreCase = true) }
                 val matchesSelectedRest = cached.any { r -> r.isNotBlank() && BookingPlanner.restaurantsMatch(lbl, r) }
                 matchesPlaceholder || matchesSelectedRest
             }
             .minByOrNull { it.area }
 
-        return if (liveNode != null) {
+        if (liveNode != null) {
             val p = Pair(liveNode.bounds.exactCenterX(), liveNode.bounds.exactCenterY())
-            Log.d(TAG, "Dynamic restaurant dropdown tracked live at $p (label='${liveNode.rawText.ifBlank { liveNode.contentDesc }}')")
-            p
-        } else {
-            fallback
+            val lbl = liveNode.rawText.ifBlank { liveNode.contentDesc }.trim()
+            Log.d(TAG, "Dynamic restaurant dropdown tracked live at $p (source=placeholder/selected, label='$lbl')")
+            MelloLogger.i("Booking", "Restaurant dropdown resolved via placeholder/selected at (${p.first.toInt()}, ${p.second.toInt()}) label='$lbl'")
+            return p
         }
+
+        // 2. Structural fallback: locate the "المطعم" / "Restaurant" section header and the wide clickable box directly below it
+        val restHeaderLabels = listOf("المطعم", "مطعم", "Restaurant")
+        val header = analysis.nodes
+            .filter { sn ->
+                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+                restHeaderLabels.any { h -> lbl.equals(h, ignoreCase = true) } &&
+                    sn.bounds.top in 120..maxY &&
+                    sn.bounds.height() in 20..130
+            }
+            .minByOrNull { it.area }
+
+        if (header != null) {
+            val minBoxWidth = (metrics.widthPixels * 0.55f).toInt()
+            val topMin = header.bounds.bottom - 10
+            val topMax = header.bounds.bottom + 240
+            val belowBox = analysis.nodes
+                .filter { sn ->
+                    sn.isClickable &&
+                        sn.bounds.width() >= minBoxWidth &&
+                        sn.bounds.height() in 55..260 &&
+                        sn.bounds.top in topMin..topMax
+                }
+                .minByOrNull { it.bounds.top }
+
+            if (belowBox != null) {
+                val p = Pair(belowBox.bounds.exactCenterX(), belowBox.bounds.exactCenterY())
+                Log.d(TAG, "Dynamic restaurant dropdown tracked live at $p (source=below_header)")
+                MelloLogger.i("Booking", "Restaurant dropdown resolved via below_header at (${p.first.toInt()}, ${p.second.toInt()})")
+                return p
+            }
+        }
+
+        Log.d(TAG, "Restaurant dropdown using fallback coordinate (${fallback.first.toInt()}, ${fallback.second.toInt()})")
+        MelloLogger.i("Booking", "Restaurant dropdown resolved via fallback at (${fallback.first.toInt()}, ${fallback.second.toInt()})")
+        return fallback
     }
 
     /**
@@ -1888,7 +1958,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
                 MelloLogger.i("Prev", "MY_BOOKINGS check complete: liveTickets=${liveTickets.size}, respectWorker=$respectWorker")
                 liveTickets.forEachIndexed { idx, t ->
-                    Log.i(TAG, "  liveTicket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}' details='${t.details}'")
+                    Log.i(TAG, "  liveTicket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}'")
                 }
                 scope.launch {
                     val prevTickets = database.mealDao().getMirroredTicketsSync()
@@ -2053,7 +2123,8 @@ class ProgresAccessibilityService : AccessibilityService() {
     private fun executeSmartBatchOnPage(
         plan: List<BookingBatch>,
         index: Int,
-        fillRetryLeft: Int = 1
+        fillRetryLeft: Int = 1,
+        forceRestaurantReselect: Boolean = false
     ) {
         val batch = plan[index]
         val expectedDom = (1..3).map { offset ->
@@ -2089,7 +2160,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                         performSequentialTaps(fixTaps, 0) {
                             // Step 3: Wait 2s before opening Restaurant dropdown
                             postStep(BOOKING_STEP_DELAY) {
-                                selectBatchRestaurant(batch) { restaurantOk ->
+                                selectBatchRestaurant(batch, forceReselect = forceRestaurantReselect) { restaurantOk ->
                                     if (!restaurantOk) {
                                         if (!isProgresInForeground()) {
                                             recoverAndResumeProgres("restaurant_select_closed")
@@ -2126,7 +2197,7 @@ class ProgresAccessibilityService : AccessibilityService() {
                                                     "Champs manquants — nouvelle sélection..."
                                                 )
                                                 postStep(1000L) {
-                                                    executeSmartBatchOnPage(plan, index, fillRetryLeft - 1)
+                                                    executeSmartBatchOnPage(plan, index, fillRetryLeft - 1, forceRestaurantReselect = true)
                                                 }
                                             } else {
                                                 // Mark this batch completed BEFORE waiting so a close right now never repeats it!
@@ -2163,18 +2234,35 @@ class ProgresAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun selectBatchRestaurant(batch: BookingBatch, onDone: (Boolean) -> Unit) {
+    private fun selectBatchRestaurant(
+        batch: BookingBatch,
+        forceReselect: Boolean = false,
+        onDone: (Boolean) -> Unit
+    ) {
         if (batch.restaurant.isBlank()) {
             onDone(true)
             return
         }
         val curAnalysis = analyzeCurrentScreen()
-        if (curAnalysis.allLines.any { BookingPlanner.restaurantsMatch(it, batch.restaurant) }) {
-            Log.d(TAG, "Restaurant '${batch.restaurant}' is already selected")
+        val metrics = resources.displayMetrics
+        val maxFormY = (metrics.heightPixels * 0.80f).toInt()
+        val alreadySelectedNode = if (!forceReselect) {
+            curAnalysis.nodes.firstOrNull { sn ->
+                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+                sn.bounds.top >= 120 && sn.bounds.bottom <= maxFormY &&
+                    sn.bounds.width() >= 100 && sn.bounds.height() in 32..280 &&
+                    BookingPlanner.restaurantsMatch(lbl, batch.restaurant)
+            }
+        } else null
+        if (alreadySelectedNode != null) {
+            val matchedLbl = alreadySelectedNode.rawText.ifBlank { alreadySelectedNode.contentDesc }.trim()
+            Log.d(TAG, "Restaurant '${batch.restaurant}' is already selected (node='$matchedLbl')")
+            MelloLogger.i("Booking", "Restaurant '${batch.restaurant}' already selected (node='$matchedLbl')")
             onDone(true)
             return
         }
         val (rx, ry) = resolveDynamicRestaurantDropdownPoint(curAnalysis)
+        MelloLogger.i("Booking", "Selecting restaurant '${batch.restaurant}' (force=$forceReselect) at (${rx.toInt()}, ${ry.toInt()})")
 
         openRestaurantListWithRetry(rx, ry, maxAttempts = 3) { hasItems ->
             if (!hasItems) {
@@ -2205,10 +2293,12 @@ class ProgresAccessibilityService : AccessibilityService() {
             !analysis.isRestaurantPickerOpen &&
             analysis.allLines.any { BookingPlanner.restaurantsMatch(it, targetRestaurant) }
         ) {
+            MelloLogger.i("Booking", "Verified restaurant '$targetRestaurant' selected")
             onDone()
             return
         }
         if (checksLeft <= 0) {
+            MelloLogger.w("Booking", "Timed out verifying restaurant '$targetRestaurant' selected after dropdown close")
             onDone()
             return
         }
@@ -2245,14 +2335,21 @@ class ProgresAccessibilityService : AccessibilityService() {
             screenHeight = metrics.heightPixels
         )
         if (match != null) {
-            val clicked = clickNodeOrParent(match.node)
-            if (!clicked && match.bounds.width() > 0 && match.bounds.height() > 0 &&
+            val clickedLabel = match.rawText.ifBlank { match.contentDesc }.trim()
+            if (match.bounds.width() > 20 && match.bounds.height() in 20..320 &&
                 match.bounds.exactCenterY() in 60f..(metrics.heightPixels - 60f)
             ) {
-                clickAt(match.bounds.exactCenterX(), match.bounds.exactCenterY())
+                Log.d(TAG, "Tapping restaurant item physically at (${match.bounds.exactCenterX()}, ${match.bounds.exactCenterY()}): $clickedLabel")
+                MelloLogger.i("Booking", "Tapping restaurant item '$clickedLabel' physically at (${match.bounds.exactCenterX().toInt()}, ${match.bounds.exactCenterY().toInt()})")
+                clickAt(match.bounds.exactCenterX(), match.bounds.exactCenterY()) {
+                    postStep(600L) { onDone(true) }
+                }
+            } else {
+                clickNodeOrParent(match.node)
+                Log.d(TAG, "Clicked restaurant node via accessibility: $clickedLabel")
+                MelloLogger.i("Booking", "Clicked restaurant node '$clickedLabel' via accessibility")
+                postStep(500L) { onDone(true) }
             }
-            Log.d(TAG, "Selected restaurant directly (zero unnecessary scroll): $targetRestaurant")
-            postStep(500L) { onDone(true) }
             return
         }
 
@@ -2747,7 +2844,7 @@ class ProgresAccessibilityService : AccessibilityService() {
             Log.i(TAG, finishMsg)
             MelloLogger.i("Prev", finishMsg)
             collectedTickets.values.forEachIndexed { idx, t ->
-                val tMsg = "  ticket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}' details='${t.details}'"
+                val tMsg = "  ticket[$idx]: date='${t.targetDate}' meal='${t.mealType}' rest='${t.restaurant}'"
                 Log.i(TAG, tMsg)
                 MelloLogger.i("Prev", tMsg)
             }
