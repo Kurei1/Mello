@@ -169,6 +169,20 @@ class SecurePreferences(context: Context) {
         }
     }
 
+    val hasSavedPassword: Boolean
+        get() = !encryptedPrefs?.getString("password", "").isNullOrEmpty()
+
+    fun saveStudentId(newStudentId: String): Boolean {
+        val enc = encryptedPrefs ?: return false
+        return try {
+            enc.edit()
+                .putString("student_id", newStudentId)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     // --- ENCRYPTED CREDENTIALS ONLY ---
     var studentId: String
         get() = encryptedPrefs?.getString("student_id", "") ?: ""

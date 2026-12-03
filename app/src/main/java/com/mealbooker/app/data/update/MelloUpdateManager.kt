@@ -2,12 +2,17 @@ package com.mealbooker.app.data.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.mealbooker.app.BuildConfig
+import com.mealbooker.app.data.log.MelloLogger
+import com.mealbooker.app.data.pref.SecurePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -136,9 +141,9 @@ object MelloUpdateManager {
 
     // Edit these release notes before pushing each new update so users who update see what was fixed!
     private fun currentReleaseNotes(lang: String): String = when (lang) {
-        "ar" -> "• إصلاح مشكلة تخطي فتح قائمة المطاعم أثناء «احجز الآن» عند تطابق رقم اليوم مع رقم الإقامة (مثل 5 و15)\n• إزالة الشريط الداكن الفارغ فوق شريط التنقل السفلي في صفحتي الحجوزات والإعدادات\n• فصل موضع التمرير بين قائمة الإعدادات والصفحات الفرعية (مثل حول التطبيق)\n• تعزيز الخصوصية والأمان: إزالة رموز التذاكر من السجلات وجعل السجلات المرفوعة خاصة وإزالة التخزين الاحتياطي غير المشفّر وتحديث الشروط"
-        "fr" -> "• Correction du bug qui sautait l'ouverture de la liste des restaurants lors de « Réserver » quand un numéro de jour correspondait au nom du restaurant\n• Suppression de la bande sombre au-dessus de la barre de navigation dans Mes réservations et Paramètres\n• Séparation du défilement entre le menu Paramètres et les sous-pages (comme À propos)\n• Confidentialité et sécurité : suppression des codes de ticket des journaux, envoi privé des logs, suppression du repli en clair et mise à jour des conditions"
-        else -> "• Fixed Book Now skipping the restaurant dropdown when a day number or label partially matched a restaurant name (e.g. day 5 matching residence 15)\n• Removed the dark gap strip above the bottom navigation bar on My Reservations & Settings\n• Separated scroll state between Settings menu and sub-pages (such as About)\n• Privacy & security: removed ticket codes from logs, switched log uploads to private authenticated URLs, removed plaintext password fallback, and updated Terms"
+        "ar" -> "• إصلاح مشكلة تخطي فتح قائمة المطاعم أثناء «احجز الآن» عند تطابق رقم اليوم مع رقم الإقامة (مثل 5 و15)\n• إزالة الشريط الداكن الفارغ فوق شريط التنقل السفلي في صفحتي الحجوزات والإعدادات\n• فصل موضع التمرير بين قائمة الإعدادات والصفحات الفرعية (مثل حول التطبيق)\n• تعزيز الخصوصية والأمان: إزالة رموز التذاكر من السجلات وجعل السجلات المرفوعة خاصة وإزالة التخزين الاحتياطي غير المشفّر، وإخفاء كلمة المرور المحفوظة تماماً (حقل فارغ للاستبدال فقط)، والتحقق من توقيع ملفات التحديث"
+        "fr" -> "• Correction du bug qui sautait l'ouverture de la liste des restaurants lors de « Réserver » quand un numéro de jour correspondait au nom du restaurant\n• Suppression de la bande sombre au-dessus de la barre de navigation dans Mes réservations et Paramètres\n• Séparation du défilement entre le menu Paramètres et les sous-pages (comme À propos)\n• Confidentialité et sécurité : suppression des codes de ticket des journaux, envoi privé des logs, suppression du repli en clair, masquage permanent du mot de passe enregistré (champ vide pour le remplacer) et vérification de la signature des APK de mise à jour"
+        else -> "• Fixed Book Now skipping the restaurant dropdown when a day number or label partially matched a restaurant name (e.g. day 5 matching residence 15)\n• Removed the dark gap strip above the bottom navigation bar on My Reservations & Settings\n• Separated scroll state between Settings menu and sub-pages (such as About)\n• Privacy & security: removed ticket codes from logs, switched log uploads to private authenticated URLs, removed plaintext password fallback, never display saved password (empty replace-only field), and verified update APK signatures"
     }
 
     /**
@@ -664,6 +669,7 @@ object MelloUpdateManager {
         releaseNotes: String = ""
     ) = withContext(Dispatchers.IO) {
         isCancelled = false
+        var tmpFile: File? = null
         try {
             val conn = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -681,16 +687,18 @@ object MelloUpdateManager {
             val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val normVer = normalizeVersion(versionName).ifBlank { versionName }
+            val temp = File(updatesDir, "mello_update_$normVer.apk.tmp")
+            tmpFile = temp
             val outFile = File(updatesDir, "mello_update_$normVer.apk")
 
             conn.inputStream.use { input ->
-                FileOutputStream(outFile).use { output ->
+                FileOutputStream(temp).use { output ->
                     val buf = ByteArray(8192)
                     var downloaded = 0L
                     var read: Int
                     while (input.read(buf).also { read = it } != -1) {
                         if (isCancelled) {
-                            outFile.delete()
+                            temp.delete()
                             _downloadState.value = UpdateDownloadState.Idle
                             return@withContext
                         }
@@ -709,11 +717,24 @@ object MelloUpdateManager {
                 }
             }
             conn.disconnect()
+            if (outFile.exists()) outFile.delete()
+            if (!temp.renameTo(outFile)) {
+                temp.copyTo(outFile, overwrite = true)
+                temp.delete()
+            }
+            if (!isGenuineUpdate(context, outFile)) {
+                outFile.delete()
+                val errMsg = untrustedApkErrorMessage(context)
+                MelloLogger.e("Security", "Rejected downloaded update APK (invalid signature or package name): ${outFile.name}")
+                _downloadState.value = UpdateDownloadState.Error(errMsg)
+                return@withContext
+            }
             if (releaseNotes.isNotBlank()) {
                 savePendingWhatsNew(context, normVer, releaseNotes)
             }
             _downloadState.value = UpdateDownloadState.ReadyToInstall(outFile, versionName)
         } catch (e: Exception) {
+            tmpFile?.delete()
             _downloadState.value = UpdateDownloadState.Error(e.message ?: "Download failed")
         }
     }
@@ -744,7 +765,14 @@ object MelloUpdateManager {
             File(updatesDir, "mello_update_$norm.apk"),
             File(updatesDir, "mello_update_v$norm.apk")
         )
-        return candidates.firstOrNull { it.exists() && it.length() > 100_000L }
+        for (candidate in candidates) {
+            if (!candidate.exists() || candidate.length() <= 100_000L) continue
+            if (isGenuineUpdate(context, candidate)) {
+                return candidate
+            }
+            candidate.delete()
+        }
+        return null
     }
 
     private fun resolveReleasesApiUrl(url: String): String {
@@ -890,7 +918,17 @@ object MelloUpdateManager {
             }
             conn.disconnect()
             if (outFile.exists()) outFile.delete()
-            tmpFile.renameTo(outFile)
+            if (!tmpFile.renameTo(outFile)) {
+                tmpFile.copyTo(outFile, overwrite = true)
+                tmpFile.delete()
+            }
+            if (!isGenuineUpdate(context, outFile)) {
+                outFile.delete()
+                val errMsg = untrustedApkErrorMessage(context)
+                MelloLogger.e("Security", "Rejected notification update APK (invalid signature or package name): ${outFile.name}")
+                _inlineDownloads.value = _inlineDownloads.value + (notifId to InlineApkDownloadState.Error(errMsg))
+                return@withContext
+            }
             savePendingWhatsNew(context, resolvedVersion, resolvedNotes)
             _inlineDownloads.value = _inlineDownloads.value + (notifId to InlineApkDownloadState.Downloaded(outFile))
         } catch (e: Exception) {
@@ -948,7 +986,67 @@ object MelloUpdateManager {
         editor.apply()
     }
 
+    private fun untrustedApkErrorMessage(context: Context): String {
+        val pref = SecurePreferences(context).appLanguage.lowercase(Locale.US)
+        val lang = if (pref.isBlank() || pref == "system") {
+            Locale.getDefault().language.lowercase(Locale.US)
+        } else {
+            pref
+        }
+        return when {
+            lang.startsWith("ar") -> "فشل التحقق الأمني للتحديث — تم حذف الملف لأن توقيعه لا يطابق التطبيق الأصلي"
+            lang.startsWith("fr") -> "Vérification de sécurité échouée — fichier APK supprimé car sa signature ne correspond pas à Mello"
+            else -> "Update verification failed — APK deleted because its signature does not match Mello"
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isGenuineUpdate(context: Context, apk: File): Boolean {
+        if (!apk.exists() || !apk.isFile) return false
+        return try {
+            val pm = context.packageManager
+            val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            val flags = if (modern) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+
+            fun certs(info: PackageInfo?): Set<Signature> =
+                if (modern) info?.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+                else info?.signatures?.toSet().orEmpty()
+
+            val downloaded = pm.getPackageArchiveInfo(apk.absolutePath, flags) ?: return false
+            val installed = pm.getPackageInfo(context.packageName, flags)
+            val mine = certs(installed)
+
+            downloaded.packageName == context.packageName &&
+                mine.isNotEmpty() &&
+                certs(downloaded) == mine
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun installApk(context: Context, apkFile: File, pendingVersion: String = "", pendingNotes: String = "") {
+        if (!isGenuineUpdate(context, apkFile)) {
+            apkFile.delete()
+            val errMsg = untrustedApkErrorMessage(context)
+            MelloLogger.e("Security", "Blocked installing unverified APK: ${apkFile.name}")
+            if (_downloadState.value is UpdateDownloadState.ReadyToInstall) {
+                _downloadState.value = UpdateDownloadState.Error(errMsg)
+            }
+            val updatedInline = _inlineDownloads.value.mapValues { (_, st) ->
+                if (st is InlineApkDownloadState.Downloaded && st.apkFile.absolutePath == apkFile.absolutePath) {
+                    InlineApkDownloadState.Error(errMsg)
+                } else {
+                    st
+                }
+            }
+            _inlineDownloads.value = updatedInline
+            Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+            return
+        }
         if (pendingVersion.isNotBlank()) {
             savePendingWhatsNew(context, pendingVersion, pendingNotes)
         }

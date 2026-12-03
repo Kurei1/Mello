@@ -2,6 +2,7 @@ package com.mealbooker.app.ui.screens
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -93,37 +94,28 @@ fun AccountScreen(
     var studentId by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-
-    // Only decrypt credentials when the user has unlocked and entered Login Info
-    LaunchedEffect(currentPage) {
-        if (currentPage == SettingsPage.Credentials && studentId.isEmpty() && password.isEmpty()) {
-            val (savedId, savedPass) = withContext(Dispatchers.IO) {
-                prefs.studentId to prefs.password
-            }
-            studentId = savedId
-            password = savedPass
-        }
-    }
+    var hasSavedPassword by remember { mutableStateOf(false) }
 
     fun openCredentialsWithAuth() {
-        if (prefs.isCredentialsAuthValid()) {
+        if (!prefs.hasSavedPassword || prefs.isCredentialsAuthValid()) {
             onPageChange(SettingsPage.Credentials)
             return
         }
-        val activity = context as? FragmentActivity
-        if (activity == null) {
-            onPageChange(SettingsPage.Credentials)
-            return
-        }
+        val activity = context.findFragmentActivity() ?: return
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val biometricManager = BiometricManager.from(context)
-        if (biometricManager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            // No screen lock or biometric enrolled on device
-            prefs.lastCredsAuthTimestamp = System.currentTimeMillis()
-            onPageChange(SettingsPage.Credentials)
-            return
+        when (biometricManager.canAuthenticate(authenticators)) {
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED,
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
+                // No screen lock or biometric enrolled on device
+                prefs.lastCredsAuthTimestamp = System.currentTimeMillis()
+                onPageChange(SettingsPage.Credentials)
+                return
+            }
+            BiometricManager.BIOMETRIC_SUCCESS -> Unit
+            else -> return
         }
 
         val executor = ContextCompat.getMainExecutor(context)
@@ -153,9 +145,9 @@ fun AccountScreen(
             else -> "Verify Identity"
         }
         val promptSub = when (currentLangCode) {
-            "ar" -> "استخدم البصمة أو رمز القفل لعرض بيانات الدخول"
+            "ar" -> "استخدم البصمة أو رمز القفل لفتح بيانات الدخول"
             "fr" -> "Utilisez votre empreinte ou code PIN pour accéder aux identifiants"
-            else -> "Use fingerprint or device PIN to view login info"
+            else -> "Use fingerprint or device PIN to open login info"
         }
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(promptTitle)
@@ -163,6 +155,27 @@ fun AccountScreen(
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(promptInfo)
+    }
+
+    // Never load or display the saved password in UI state — field is always empty to replace only
+    LaunchedEffect(currentPage) {
+        if (currentPage == SettingsPage.Credentials) {
+            password = ""
+            passwordVisible = false
+            val (savedId, savedHasPass) = withContext(Dispatchers.IO) {
+                prefs.studentId to prefs.hasSavedPassword
+            }
+            if (savedHasPass && !prefs.isCredentialsAuthValid()) {
+                onPageChange(SettingsPage.Menu)
+                openCredentialsWithAuth()
+            } else {
+                studentId = savedId
+                hasSavedPassword = savedHasPass
+            }
+        } else {
+            password = ""
+            passwordVisible = false
+        }
     }
 
     var isAutoEnabled by remember { mutableStateOf(prefs.isAutomationEnabled) }
@@ -550,7 +563,7 @@ fun AccountScreen(
                                 onClick = {
                                     if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
                                         Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
-                                        onPageChange(SettingsPage.Credentials)
+                                        openCredentialsWithAuth()
                                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                         Toast.makeText(context, strings.permissionOverlayRequired, Toast.LENGTH_LONG).show()
                                         context.startActivity(
@@ -585,7 +598,7 @@ fun AccountScreen(
                                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                     } else if (prefs.studentId.isBlank() || prefs.password.isBlank()) {
                                         Toast.makeText(context, strings.missingCredentialsAlert, Toast.LENGTH_LONG).show()
-                                        onPageChange(SettingsPage.Credentials)
+                                        openCredentialsWithAuth()
                                     } else {
                                         Toast.makeText(context, strings.testCalibrationStartedToast, Toast.LENGTH_LONG).show()
                                         BookingScheduler.triggerDryRunTest(context)
@@ -942,18 +955,50 @@ fun AccountScreen(
                             )
                         )
 
+                        val pwdLabel = if (hasSavedPassword) {
+                            when (currentLangCode) {
+                                "ar" -> "كلمة مرور جديدة (اختياري)"
+                                "fr" -> "Nouveau mot de passe (facultatif)"
+                                else -> "New Password (optional)"
+                            }
+                        } else {
+                            strings.passwordLabel
+                        }
+                        val pwdPlaceholder = if (hasSavedPassword) {
+                            when (currentLangCode) {
+                                "ar" -> "اتركها فارغة للإبقاء على المحفوظة"
+                                "fr" -> "Laisser vide pour garder l'actuel"
+                                else -> "Leave empty to keep saved password"
+                            }
+                        } else null
+                        val pwdSupporting = if (hasSavedPassword && password.isEmpty()) {
+                            when (currentLangCode) {
+                                "ar" -> "كلمة المرور محفوظة (مخفية لحمايتك). أدخل كلمة جديدة فقط لاستبدالها."
+                                "fr" -> "Un mot de passe est enregistré (masqué par sécurité). Saisissez-en un nouveau uniquement pour le remplacer."
+                                else -> "A password is saved (hidden for your security). Enter a new one only to replace it."
+                            }
+                        } else null
+
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text(strings.passwordLabel, color = colors.onSurfaceVariant) },
+                            label = { Text(pwdLabel, color = colors.onSurfaceVariant) },
+                            placeholder = pwdPlaceholder?.let { hint ->
+                                { Text(hint, color = colors.onSurfaceVariant.copy(alpha = 0.65f), fontSize = 13.sp) }
+                            },
+                            supportingText = pwdSupporting?.let { note ->
+                                { Text(note, color = colors.onSurfaceVariant, fontSize = 11.5.sp, lineHeight = 15.sp) }
+                            },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = BlueLight) },
                             trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                        contentDescription = null,
-                                        tint = colors.onSurfaceVariant
-                                    )
+                                if (password.isNotEmpty()) {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                            contentDescription = null,
+                                            tint = colors.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             },
                             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -970,7 +1015,21 @@ fun AccountScreen(
 
                         Button(
                             onClick = {
-                                val saved = prefs.saveCredentials(studentId.trim(), password)
+                                val trimmedId = studentId.trim()
+                                val saved = if (password.isNotEmpty()) {
+                                    prefs.saveCredentials(trimmedId, password).also { ok ->
+                                        if (ok) {
+                                            hasSavedPassword = true
+                                            password = ""
+                                            passwordVisible = false
+                                        }
+                                    }
+                                } else {
+                                    prefs.saveStudentId(trimmedId)
+                                }
+                                if (saved) {
+                                    prefs.lastCredsAuthTimestamp = System.currentTimeMillis()
+                                }
                                 val toastMsg = if (saved) {
                                     strings.credentialsSaved
                                 } else {
@@ -2371,6 +2430,12 @@ fun AccountScreen(
             }
         )
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 @Composable
