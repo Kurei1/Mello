@@ -92,6 +92,7 @@ fun AccountScreen(
     }
 
     var studentId by remember { mutableStateOf("") }
+    var savedStudentId by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var hasSavedPassword by remember { mutableStateOf(false) }
@@ -170,6 +171,7 @@ fun AccountScreen(
                 openCredentialsWithAuth()
             } else {
                 studentId = savedId
+                savedStudentId = savedId.trim()
                 hasSavedPassword = savedHasPass
             }
         } else {
@@ -955,7 +957,10 @@ fun AccountScreen(
                             )
                         )
 
-                        val pwdLabel = if (hasSavedPassword) {
+                        val trimmedId = studentId.trim()
+                        val studentIdChanged = hasSavedPassword && trimmedId != savedStudentId
+
+                        val pwdLabel = if (hasSavedPassword && !studentIdChanged) {
                             when (currentLangCode) {
                                 "ar" -> "كلمة مرور جديدة (اختياري)"
                                 "fr" -> "Nouveau mot de passe (facultatif)"
@@ -964,20 +969,32 @@ fun AccountScreen(
                         } else {
                             strings.passwordLabel
                         }
-                        val pwdPlaceholder = if (hasSavedPassword) {
-                            when (currentLangCode) {
+                        val pwdPlaceholder = when {
+                            studentIdChanged -> when (currentLangCode) {
+                                "ar" -> "أدخل كلمة المرور لرقم التسجيل الجديد"
+                                "fr" -> "Saisissez le mot de passe du nouvel identifiant"
+                                else -> "Enter password for the new student ID"
+                            }
+                            hasSavedPassword -> when (currentLangCode) {
                                 "ar" -> "اتركها فارغة للإبقاء على المحفوظة"
                                 "fr" -> "Laisser vide pour garder l'actuel"
                                 else -> "Leave empty to keep saved password"
                             }
-                        } else null
-                        val pwdSupporting = if (hasSavedPassword && password.isEmpty()) {
-                            when (currentLangCode) {
+                            else -> null
+                        }
+                        val pwdSupporting = when {
+                            studentIdChanged && password.isEmpty() -> when (currentLangCode) {
+                                "ar" -> "تم تغيير رقم التسجيل — أدخل كلمة المرور الخاصة بهذا الحساب الجديد."
+                                "fr" -> "Numéro d'inscription modifié — saisissez le mot de passe de ce nouveau compte."
+                                else -> "Student ID changed — enter the password for this new account."
+                            }
+                            hasSavedPassword && password.isEmpty() -> when (currentLangCode) {
                                 "ar" -> "كلمة المرور محفوظة (مخفية لحمايتك). أدخل كلمة جديدة فقط لاستبدالها."
                                 "fr" -> "Un mot de passe est enregistré (masqué par sécurité). Saisissez-en un nouveau uniquement pour le remplacer."
                                 else -> "A password is saved (hidden for your security). Enter a new one only to replace it."
                             }
-                        } else null
+                            else -> null
+                        }
 
                         OutlinedTextField(
                             value = password,
@@ -987,8 +1004,16 @@ fun AccountScreen(
                                 { Text(hint, color = colors.onSurfaceVariant.copy(alpha = 0.65f), fontSize = 13.sp) }
                             },
                             supportingText = pwdSupporting?.let { note ->
-                                { Text(note, color = colors.onSurfaceVariant, fontSize = 11.5.sp, lineHeight = 15.sp) }
+                                {
+                                    Text(
+                                        note,
+                                        color = if (studentIdChanged && password.isEmpty()) RedError else colors.onSurfaceVariant,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
                             },
+                            isError = studentIdChanged && password.isEmpty(),
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = BlueLight) },
                             trailingIcon = {
                                 if (password.isNotEmpty()) {
@@ -1015,17 +1040,32 @@ fun AccountScreen(
 
                         Button(
                             onClick = {
-                                val trimmedId = studentId.trim()
+                                val currentTrimmedId = studentId.trim()
+                                val idChangedNow = hasSavedPassword && currentTrimmedId != savedStudentId
+                                if (idChangedNow && password.isEmpty()) {
+                                    val requirePwdMsg = when (currentLangCode) {
+                                        "ar" -> "تم تغيير رقم التسجيل — يرجى إدخال كلمة المرور للحساب الجديد"
+                                        "fr" -> "Numéro d'inscription modifié — veuillez saisir le mot de passe du nouveau compte"
+                                        else -> "Student ID changed — please enter the password for the new account"
+                                    }
+                                    Toast.makeText(context, requirePwdMsg, Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
                                 val saved = if (password.isNotEmpty()) {
-                                    prefs.saveCredentials(trimmedId, password).also { ok ->
+                                    prefs.saveCredentials(currentTrimmedId, password).also { ok ->
                                         if (ok) {
+                                            savedStudentId = currentTrimmedId
                                             hasSavedPassword = true
                                             password = ""
                                             passwordVisible = false
                                         }
                                     }
                                 } else {
-                                    prefs.saveStudentId(trimmedId)
+                                    prefs.saveStudentId(currentTrimmedId).also { ok ->
+                                        if (ok) {
+                                            savedStudentId = currentTrimmedId
+                                        }
+                                    }
                                 }
                                 if (saved) {
                                     prefs.lastCredsAuthTimestamp = System.currentTimeMillis()

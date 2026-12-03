@@ -2321,19 +2321,22 @@ class ProgresAccessibilityService : AccessibilityService() {
         val analysis = analyzeCurrentScreen()
         val metrics = resources.displayMetrics
 
-        // 1. Search ALL exposed nodes using normalized Arabic/Latin matching — pick DIRECTLY without scrolling!
-        val normalizedMatch = analysis.nodes
+        // 1. Search ALL exposed nodes using strict normalized + number-token matching (never raw contains())
+        val normTarget = BookingPlanner.normalizeRestaurantName(targetRestaurant)
+        val match = analysis.nodes
             .filter { sn ->
+                if (sn.bounds.width() <= 8 || sn.bounds.height() <= 8) return@filter false
                 val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
                 lbl.length > 2 && BookingPlanner.restaurantsMatch(lbl, targetRestaurant)
             }
-            .minByOrNull { it.area }
-
-        val match = normalizedMatch ?: ProgresScreenIntelligence.findBestTargetNode(
-            analysis = analysis,
-            targets = listOf(targetRestaurant),
-            screenHeight = metrics.heightPixels
-        )
+            .minByOrNull { sn ->
+                val lbl = sn.rawText.ifBlank { sn.contentDesc }.trim()
+                val exact = BookingPlanner.normalizeRestaurantName(lbl) == normTarget
+                var score = sn.area / 100L
+                if (exact) score -= 50_000L
+                if (sn.isClickable) score -= 15_000L
+                score
+            }
         if (match != null) {
             val clickedLabel = match.rawText.ifBlank { match.contentDesc }.trim()
             if (match.bounds.width() > 20 && match.bounds.height() in 20..320 &&

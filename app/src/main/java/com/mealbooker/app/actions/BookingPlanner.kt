@@ -46,6 +46,7 @@ data class ActionResult(
 
 object BookingPlanner {
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val NUMBER_TOKEN_REGEX = Regex("\\d+")
 
     private val ARABIC_MONTHS = mapOf(
         "جانفي" to 1, "يناير" to 1, "janvier" to 1, "janv" to 1, "january" to 1,
@@ -102,6 +103,9 @@ object BookingPlanner {
         val nb = normalizeRestaurantName(b)
         if (na.isBlank() || nb.isBlank()) return false
         if (na == nb) return true
+        if (NUMBER_TOKEN_REGEX.findAll(na).map { it.value }.toList() !=
+            NUMBER_TOKEN_REGEX.findAll(nb).map { it.value }.toList()
+        ) return false
         val shorter = if (na.length <= nb.length) na else nb
         val longer = if (na.length <= nb.length) nb else na
         if (shorter.length < 8) return false
