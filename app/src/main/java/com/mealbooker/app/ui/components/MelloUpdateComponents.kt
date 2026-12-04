@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -409,14 +411,28 @@ fun MelloUpdateDialog(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(state.formattedSize, fontSize = 12.sp, color = BlueLight, fontWeight = FontWeight.SemiBold)
-                        Text(state.releaseNotes, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(
+                                state.releaseNotes,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
                                 onClick = {
                                     MelloUpdateManager.resetState()
                                     onDismiss()
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).height(44.dp)
                             ) {
                                 Text(
                                     when (lang) {
@@ -438,7 +454,7 @@ fun MelloUpdateDialog(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).height(44.dp)
                             ) {
                                 Text(
                                     when (lang) {
@@ -1079,12 +1095,19 @@ fun WhatsNewDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
-                Text(
-                    text = info.notes,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = info.notes,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
