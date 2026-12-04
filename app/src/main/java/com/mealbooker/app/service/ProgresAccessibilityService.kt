@@ -664,7 +664,9 @@ class ProgresAccessibilityService : AccessibilityService() {
                 if (isBiometricBlockingProgres()) {
                     stallTicks = 0
                     dismissBiometricPrompt()
-                } else if (activePkg != Constants.TARGET_PACKAGE && activePkg != packageName) {
+                } else if (activePkg == "com.android.systemui" ||
+                    activePkg?.contains("biometric", ignoreCase = true) == true
+                ) {
                     stallTicks++
                     if (stallTicks >= 3) {
                         stallTicks = 0

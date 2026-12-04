@@ -154,6 +154,60 @@ class SecurePreferences(context: Context) {
                 }
             }
         }
+
+        /**
+         * Monotonically increasing week index aligned to Sunday 00:00 (start of Algerian academic week).
+         * 1970-01-04 was Sunday (epochDay = 3) -> (3 + 4) / 7 = 1. Every Sunday increments by +1.
+         */
+        fun sundayWeekIndex(cal: Calendar = Calendar.getInstance()): Long {
+            val localDate = LocalDate.of(
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH)
+            )
+            return (localDate.toEpochDay() + 4L) / 7L
+        }
+
+        /**
+         * Returns the next upcoming bookable date strictly after [today] matching [dayOfWeek]
+         * (1..7 days ahead). If [dayOfWeek] is today or already passed earlier in [today]'s week,
+         * this lands in next week.
+         */
+        fun nextBookableDateForDayOfWeek(
+            dayOfWeek: Int,
+            today: Calendar = Calendar.getInstance()
+        ): Calendar {
+            val todayDow = today.get(Calendar.DAY_OF_WEEK)
+            var delta = dayOfWeek - todayDow
+            if (delta <= 0) delta += 7
+            return (today.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, delta)
+            }
+        }
+
+        fun nextBookableWeekIndex(
+            dayOfWeek: Int,
+            today: Calendar = Calendar.getInstance()
+        ): Long = sundayWeekIndex(nextBookableDateForDayOfWeek(dayOfWeek, today))
+
+        fun isAlternateActiveForWeek(
+            config: AlternatingRestaurantConfig,
+            cal: Calendar = Calendar.getInstance()
+        ): Boolean {
+            if (!config.enabled) return false
+            val weekDiff = sundayWeekIndex(cal) - config.anchorWeekIndex
+            return (weekDiff and 1L) != 0L
+        }
+
+        fun isAlternateActiveForNextBooking(
+            config: AlternatingRestaurantConfig,
+            dayOfWeek: Int,
+            today: Calendar = Calendar.getInstance()
+        ): Boolean {
+            if (!config.enabled) return false
+            val targetCal = nextBookableDateForDayOfWeek(dayOfWeek, today)
+            return isAlternateActiveForWeek(config, targetCal)
+        }
     }
 
     private val appContext: Context = context.applicationContext
@@ -648,18 +702,11 @@ class SecurePreferences(context: Context) {
         val anchorWeekIndex: Long = 0L
     )
 
-    /**
-     * Monotonically increasing week index aligned to Sunday 00:00 (start of Algerian academic week).
-     * 1970-01-04 was Sunday (epochDay = 3) -> (3 + 4) / 7 = 1. Every Sunday increments by +1.
-     */
-    fun currentSundayWeekIndex(cal: Calendar = Calendar.getInstance()): Long {
-        val localDate = LocalDate.of(
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH) + 1,
-            cal.get(Calendar.DAY_OF_MONTH)
-        )
-        return (localDate.toEpochDay() + 4L) / 7L
-    }
+    fun currentSundayWeekIndex(cal: Calendar = Calendar.getInstance()): Long =
+        Companion.sundayWeekIndex(cal)
+
+    fun nextBookableWeekIndex(dayOfWeek: Int, today: Calendar = Calendar.getInstance()): Long =
+        Companion.nextBookableWeekIndex(dayOfWeek, today)
 
     fun getAlternatingRestaurant(dayOfWeek: Int, mealCode: String): AlternatingRestaurantConfig {
         val raw = plainPrefs.getString("alt_rest_${dayOfWeek}_${mealCode}", null)
@@ -690,11 +737,13 @@ class SecurePreferences(context: Context) {
     fun isAlternateActiveForWeek(
         config: AlternatingRestaurantConfig,
         cal: Calendar = Calendar.getInstance()
-    ): Boolean {
-        if (!config.enabled) return false
-        val weekDiff = currentSundayWeekIndex(cal) - config.anchorWeekIndex
-        return (weekDiff and 1L) != 0L
-    }
+    ): Boolean = Companion.isAlternateActiveForWeek(config, cal)
+
+    fun isAlternateActiveForNextBooking(
+        config: AlternatingRestaurantConfig,
+        dayOfWeek: Int,
+        today: Calendar = Calendar.getInstance()
+    ): Boolean = Companion.isAlternateActiveForNextBooking(config, dayOfWeek, today)
 
     /**
      * Resolves the effective restaurant for a specific target date [targetCal].

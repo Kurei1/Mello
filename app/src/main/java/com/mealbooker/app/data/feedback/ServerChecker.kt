@@ -163,19 +163,25 @@ object ServerChecker {
             msg.contains("limit")
     }
 
+    private fun isFirebaseAvailable(context: Context): Boolean = runCatching {
+        com.google.firebase.FirebaseApp.getApps(context.applicationContext).isNotEmpty()
+    }.getOrDefault(false)
+
     suspend fun getOrCreateOwnerId(context: Context): String = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cached = prefs.getString(KEY_OWNER_ID, "").orEmpty()
 
-        // Try Firebase Anonymous Auth first if not degraded
-        try {
-            val auth = FirebaseAuth.getInstance()
-            val uid = auth.currentUser?.uid ?: auth.signInAnonymously().await().user?.uid
-            if (!uid.isNullOrBlank()) {
-                if (cached != uid) prefs.edit().putString(KEY_OWNER_ID, uid).apply()
-                return@withContext uid
+        // Try Firebase Anonymous Auth first if configured & available
+        if (isFirebaseAvailable(context)) {
+            try {
+                val auth = FirebaseAuth.getInstance()
+                val uid = auth.currentUser?.uid ?: auth.signInAnonymously().await().user?.uid
+                if (!uid.isNullOrBlank()) {
+                    if (cached != uid) prefs.edit().putString(KEY_OWNER_ID, uid).apply()
+                    return@withContext uid
+                }
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
         }
 
         if (cached.isNotBlank()) return@withContext cached
@@ -631,6 +637,9 @@ object ServerChecker {
         }
 
         // 2. Automatic Fallback / Overflow to Firebase Firestore
+        if (!isFirebaseAvailable(context)) {
+            return@withContext Result.failure(IllegalStateException("Feedback backend is not configured in this build"))
+        }
         return@withContext try {
             val firebaseUid = getOrCreateOwnerId(context)
             val colPath = collectionFor(category)
@@ -696,6 +705,9 @@ object ServerChecker {
             if (ticket.backend == FeedbackBackend.SUPABASE_POSTGRES) {
                 sendReplyInSupabase(context, ticket.id, msg, updateTicketRow = true)
             } else {
+                if (!isFirebaseAvailable(context)) {
+                    return@withContext Result.failure(IllegalStateException("Firebase feedback backend is not configured in this build"))
+                }
                 sendReplyInFirestore(ticket, msg)
             }
             val updatedMsgs = loadCachedMessages(context, ticket.id) + msg
@@ -806,7 +818,7 @@ object ServerChecker {
         // 2. Check Firestore active tickets (on force or strict 24-hour cooldown)
         val fsActive = activeTickets.filter { it.backend == FeedbackBackend.FIREBASE_FIRESTORE }
         val lastFsCheck = prefs.getLong(KEY_LAST_RESPONSE_CHECK_MS, 0L)
-        val shouldCheckFs = fsActive.isNotEmpty() && !isFirestoreDegraded() &&
+        val shouldCheckFs = fsActive.isNotEmpty() && !isFirestoreDegraded() && isFirebaseAvailable(context) &&
             (force || lastFsCheck == 0L || (now - lastFsCheck) >= FIRESTORE_CHECK_COOLDOWN_MS)
 
         if (shouldCheckFs) {
@@ -877,7 +889,7 @@ object ServerChecker {
                 patchSupabaseTicket(context, ticket.id, payload)
             } catch (_: Exception) {
             }
-        } else if (ticket.backend == FeedbackBackend.FIREBASE_FIRESTORE && !isFirestoreDegraded()) {
+        } else if (ticket.backend == FeedbackBackend.FIREBASE_FIRESTORE && !isFirestoreDegraded() && isFirebaseAvailable(context)) {
             try {
                 FirebaseFirestore.getInstance()
                     .collection(ticket.effectiveCollection())
@@ -907,7 +919,7 @@ object ServerChecker {
     }
 
     suspend fun refreshMessages(context: Context, ticket: FeedbackTicket): List<FeedbackMessage> = withContext(Dispatchers.IO) {
-        if (ticket.backend == FeedbackBackend.FIREBASE_FIRESTORE && !isFirestoreDegraded()) {
+        if (ticket.backend == FeedbackBackend.FIREBASE_FIRESTORE && !isFirestoreDegraded() && isFirebaseAvailable(context)) {
             try {
                 val primaryCol = ticket.effectiveCollection()
                 var snap = FirebaseFirestore.getInstance()

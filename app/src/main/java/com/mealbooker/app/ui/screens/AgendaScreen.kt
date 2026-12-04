@@ -451,40 +451,7 @@ fun AgendaScreen(
         // 3b. Big, unmistakable Next Auto-Book status banner (between Book Now and Manage Scheduler)
         val appLang = prefs.appLanguage
         val nextAutoBook = BookingScheduler.getNextScheduledAutoBook(prefs)
-        val nextDayName = nextAutoBook?.let { (dow, _, _) ->
-            when (appLang) {
-                "ar" -> when (dow) {
-                    Calendar.SUNDAY -> "الأحد"
-                    Calendar.MONDAY -> "الإثنين"
-                    Calendar.TUESDAY -> "الثلاثاء"
-                    Calendar.WEDNESDAY -> "الأربعاء"
-                    Calendar.THURSDAY -> "الخميس"
-                    Calendar.FRIDAY -> "الجمعة"
-                    Calendar.SATURDAY -> "السبت"
-                    else -> ""
-                }
-                "fr" -> when (dow) {
-                    Calendar.SUNDAY -> "Dimanche"
-                    Calendar.MONDAY -> "Lundi"
-                    Calendar.TUESDAY -> "Mardi"
-                    Calendar.WEDNESDAY -> "Mercredi"
-                    Calendar.THURSDAY -> "Jeudi"
-                    Calendar.FRIDAY -> "Vendredi"
-                    Calendar.SATURDAY -> "Samedi"
-                    else -> ""
-                }
-                else -> when (dow) {
-                    Calendar.SUNDAY -> "Sunday"
-                    Calendar.MONDAY -> "Monday"
-                    Calendar.TUESDAY -> "Tuesday"
-                    Calendar.WEDNESDAY -> "Wednesday"
-                    Calendar.THURSDAY -> "Thursday"
-                    Calendar.FRIDAY -> "Friday"
-                    Calendar.SATURDAY -> "Saturday"
-                    else -> ""
-                }
-            }
-        }
+        val nextDayName = nextAutoBook?.let { (dow, _, _) -> localizedDayName(dow, appLang) }
         val nextTimeStr = nextAutoBook?.let { (_, h, m) -> String.format(Locale.US, "%02d:%02d", h, m) }
 
         if (nextAutoBook != null && nextDayName != null && nextTimeStr != null) {
@@ -847,6 +814,39 @@ fun AgendaScreen(
     }
 }
 
+private fun localizedDayName(dayOfWeek: Int, langCode: String): String = when (langCode) {
+    "ar" -> when (dayOfWeek) {
+        Calendar.SUNDAY -> "الأحد"
+        Calendar.MONDAY -> "الإثنين"
+        Calendar.TUESDAY -> "الثلاثاء"
+        Calendar.WEDNESDAY -> "الأربعاء"
+        Calendar.THURSDAY -> "الخميس"
+        Calendar.FRIDAY -> "الجمعة"
+        Calendar.SATURDAY -> "السبت"
+        else -> ""
+    }
+    "fr" -> when (dayOfWeek) {
+        Calendar.SUNDAY -> "Dimanche"
+        Calendar.MONDAY -> "Lundi"
+        Calendar.TUESDAY -> "Mardi"
+        Calendar.WEDNESDAY -> "Mercredi"
+        Calendar.THURSDAY -> "Jeudi"
+        Calendar.FRIDAY -> "Vendredi"
+        Calendar.SATURDAY -> "Samedi"
+        else -> ""
+    }
+    else -> when (dayOfWeek) {
+        Calendar.SUNDAY -> "Sunday"
+        Calendar.MONDAY -> "Monday"
+        Calendar.TUESDAY -> "Tuesday"
+        Calendar.WEDNESDAY -> "Wednesday"
+        Calendar.THURSDAY -> "Thursday"
+        Calendar.FRIDAY -> "Friday"
+        Calendar.SATURDAY -> "Saturday"
+        else -> ""
+    }
+}
+
 @Composable
 fun MealConfigCard(
     dayOfWeek: Int,
@@ -873,24 +873,25 @@ fun MealConfigCard(
     var altConfig by remember(dayOfWeek, mealCode) {
         mutableStateOf(prefs.getAlternatingRestaurant(dayOfWeek, mealCode))
     }
-    val isAltActiveThisWeek = remember(altConfig) {
-        prefs.isAlternateActiveForWeek(altConfig)
+    val isAltActiveThisWeek = remember(altConfig, dayOfWeek) {
+        prefs.isAlternateActiveForNextBooking(altConfig, dayOfWeek)
     }
 
+    val dayLabel = localizedDayName(dayOfWeek, langCode)
     val swapLabel = when (langCode) {
         "ar" -> "التبديل الأسبوع القادم مع"
         "fr" -> "Alterner la semaine prochaine avec"
         else -> "Swap next week with"
     }
     val thisWeekLabel = when (langCode) {
-        "ar" -> "مطعم هذا الأسبوع"
-        "fr" -> "Restaurant pour cette semaine"
-        else -> "Restaurant for this week"
+        "ar" -> "مطعم يوم $dayLabel القادم"
+        "fr" -> "Restaurant pour le prochain $dayLabel"
+        else -> "Restaurant for next $dayLabel"
     }
     val nextWeekLabel = when (langCode) {
-        "ar" -> "مطعم الأسبوع القادم"
-        "fr" -> "Restaurant pour la semaine prochaine"
-        else -> "Restaurant for next week"
+        "ar" -> "مطعم ما بعد $dayLabel القادم"
+        "fr" -> "Restaurant après le prochain $dayLabel"
+        else -> "Restaurant after next $dayLabel"
     }
     val dotGreen = EmeraldLight
     val dotRed = Color(0xFFEF4444)
@@ -1044,6 +1045,13 @@ fun MealConfigCard(
                                 colors = colors,
                                 onSelect = { selected ->
                                     onSelectRestaurant(selected)
+                                    if (altConfig.enabled) {
+                                        val updated = altConfig.copy(
+                                            anchorWeekIndex = prefs.nextBookableWeekIndex(dayOfWeek)
+                                        )
+                                        altConfig = updated
+                                        prefs.setAlternatingRestaurant(dayOfWeek, mealCode, updated)
+                                    }
                                     dropdownExpanded = false
                                 },
                                 onDismiss = { dropdownExpanded = false }
@@ -1062,7 +1070,7 @@ fun MealConfigCard(
                                 val updated = if (nextEnabled) {
                                     altConfig.copy(
                                         enabled = true,
-                                        anchorWeekIndex = prefs.currentSundayWeekIndex()
+                                        anchorWeekIndex = prefs.nextBookableWeekIndex(dayOfWeek)
                                     )
                                 } else {
                                     altConfig.copy(enabled = false)
@@ -1174,7 +1182,10 @@ fun MealConfigCard(
                                     isRtl = strings.isRtl,
                                     colors = colors,
                                     onSelect = { selected ->
-                                        val updated = altConfig.copy(alternateRestaurant = selected.trim())
+                                        val updated = altConfig.copy(
+                                            alternateRestaurant = selected.trim(),
+                                            anchorWeekIndex = prefs.nextBookableWeekIndex(dayOfWeek)
+                                        )
                                         altConfig = updated
                                         prefs.setAlternatingRestaurant(dayOfWeek, mealCode, updated)
                                         altDropdownExpanded = false

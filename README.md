@@ -28,7 +28,7 @@
 
 **Mello** is a free, ad-free, open-source Android assistant built for Algerian university students to automate daily meal bookings in the official **PROGRES** (`app.progres.webetu`) app and organize their local meal tickets.
 
-Mello is **not** affiliated with MESRS, ONOU, or the official PROGRES team, and it never calls PROGRES servers directly or modifies the PROGRES app. Your PROGRES student ID and password stay encrypted on your device and never leave it. Network requests are strictly limited to optional in-app developer feedback (Supabase with Firebase Firestore fallback), update/announcement checks (GitHub), and a one-time anonymous install counter (hashed IP + country).
+Mello is **not** affiliated with MESRS, ONOU, or the official PROGRES team, and it never calls PROGRES servers directly or modifies the PROGRES app. Your PROGRES student ID and password stay encrypted on your device and never leave it. Network requests are strictly limited to optional in-app developer feedback (Supabase with Firebase Firestore fallback), update/announcement checks (GitHub), and a one-time install counter (stores only a one-way IP hash + country code; raw IP is not stored).
 
 ---
 
@@ -89,7 +89,7 @@ Mello only runs automation when you explicitly grant Android's Accessibility per
 | `USE_FULL_SCREEN_INTENT` | Optional | Displays the full-screen missed-meal alarm (`AlarmActivity`) when enabled. | [`AlarmActivity.kt`](app/src/main/java/com/mealbooker/app/AlarmActivity.kt) |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional | Helps prevent the OS from killing scheduled alarms or WorkManager checks. | [`AccountScreen.kt`](app/src/main/java/com/mealbooker/app/ui/screens/AccountScreen.kt) |
 | `REQUEST_INSTALL_PACKAGES` | Optional | Lets Android open the system installer after the in-app updater downloads and signature-verifies a release APK. | [`MelloUpdateManager.kt`](app/src/main/java/com/mealbooker/app/data/update/MelloUpdateManager.kt) |
-| `INTERNET` & `ACCESS_NETWORK_STATE` | Optional | Used for update/announcement checks, one-time anonymous install registration, optional Feedback chat, and checking whether the device is online before booking. Core local scheduling works offline. | [`NetworkRetryWorker.kt`](app/src/main/java/com/mealbooker/app/service/NetworkRetryWorker.kt), [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt) |
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Optional | Used for update/announcement checks, one-time IP-hashed install registration, optional Feedback chat, and checking whether the device is online before booking. Core local scheduling works offline. | [`NetworkRetryWorker.kt`](app/src/main/java/com/mealbooker/app/service/NetworkRetryWorker.kt), [`ServerChecker.kt`](app/src/main/java/com/mealbooker/app/data/feedback/ServerChecker.kt) |
 | `VIBRATE` | Supporting | Vibration feedback for notifications and missed-meal alarms. | [`AlarmActivity.kt`](app/src/main/java/com/mealbooker/app/AlarmActivity.kt), [`NotificationHelper.kt`](app/src/main/java/com/mealbooker/app/service/NotificationHelper.kt) |
 
 > **Package visibility (`<queries>`):** Mello declares `<package android:name="app.progres.webetu" />` so Android lets it check/launch the official PROGRES app. It does not query all installed apps. *(Note: AndroidX WorkManager also merges standard `WAKE_LOCK` / foreground-execution permissions automatically at build time for background retry & announcement sync workers.)*
@@ -145,7 +145,7 @@ cd Mello
 ./gradlew assembleRelease
 ```
 
-> **Note:** `.env`, `local.properties`, and `app/google-services.json` are excluded from version control. To enable Supabase/Firestore feedback syncing in your own build, provide your own `.env` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) and `app/google-services.json`.
+> **Note:** `.env`, `local.properties`, and `app/google-services.json` are excluded from version control. A fresh clone compiles (`./gradlew assembleRelease`) and runs unit tests (`./gradlew testDebugUnitTest`) out of the box without them — the `google-services` Gradle plugin is only applied when `app/google-services.json` exists, and debug signing is used when `keystore.properties` is absent. To enable Supabase/Firestore feedback syncing in your own build, provide your own `.env` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) and `app/google-services.json`.
 
 ---
 
@@ -184,7 +184,7 @@ This section documents Mello's internal boundaries and safeguards in full detail
 All accessibility configuration lives in [`accessibility_service_config.xml`](app/src/main/res/xml/accessibility_service_config.xml) and [`ProgresAccessibilityService.kt`](app/src/main/java/com/mealbooker/app/service/ProgresAccessibilityService.kt):
 - **Package Allowlist (`android:packageNames="app.progres.webetu,com.android.systemui"`):**
   - `app.progres.webetu`: Required to read PROGRES meal/restaurant screens and tap calibrated elements.
-  - `com.android.systemui`: Required **only** to detect when Android's system fingerprint sheet (`BiometricPrompt`) blocks PROGRES's App Lock screen during a scheduled run so Mello can send `GLOBAL_ACTION_BACK` and switch to password login. Other third-party apps (banking apps, messaging, browsers, etc.) are excluded at the OS level via `packageNames` and ignored in `onAccessibilityEvent`.
+  - `com.android.systemui`: Required **only** to detect when Android's system fingerprint sheet (`BiometricPrompt`) blocks PROGRES's App Lock screen during a scheduled run so Mello can send `GLOBAL_ACTION_BACK` and switch to password login. Note that `android:packageNames` filters OS-dispatched `AccessibilityEvent` callbacks to those two packages only; because `flagRetrieveInteractiveWindows` and `canPerformGestures` are enabled, the service still enforces strict package isolation in code (`onAccessibilityEvent`, `findTargetAppRoot()`, `ProgresScreenIntelligence.analyze()`, and `startRecordingBiometricWatch()` restricted to `com.android.systemui` / biometric windows) so other apps are ignored and never gestured on.
 - **Runtime Window Isolation (`findTargetAppRoot` & `ProgresScreenIntelligence`):**
   - `findTargetAppRoot()` returns `null` unless a window belonging to `app.progres.webetu` is active or present in `windows` — it never falls back to another app's root node.
   - `fillUsername()`, `fillPassword()`, and `performLoginClick()` immediately return if `findTargetAppRoot()` is `null`, guaranteeing credentials are never typed into any non-PROGRES window.
@@ -206,7 +206,7 @@ All accessibility configuration lives in [`accessibility_service_config.xml`](ap
   - Before writing any line to disk — and again when building an export bundle — `secretPatterns` automatically scrubs `password`/`token`/`apikey`/`bearer`/`secret` assignments, JWTs/API keys, `TICKET:...` lines, and `UN...` reservation codes with `[REDACTED]`.
   - Logs are **never** uploaded automatically and the **"Include diagnostic logs"** checkbox is **off by default** (strictly opt-in). Before enabling it, the UI explicitly informs the user that the sanitized log includes booking dates, meal types, and restaurant names for troubleshooting (never student ID, password, `UN...` ticket codes, or tokens). When opted in on a non-review ticket, the bundle is uploaded via authenticated Supabase Storage into a **private (`public = false`)** bucket (`Mello-tickts`) scoped to `mello/<anonymous_uid>/<ticket_id>/...`, readable only via authenticated short-lived signed URLs (`expiresIn: 300`).
 
-### 6. Update Verification & Reproducible Builds
+### 6. Update Verification & Building from Source
 - [`MelloUpdateManager.kt`](app/src/main/java/com/mealbooker/app/data/update/MelloUpdateManager.kt) calls `isGenuineUpdate(context, apk)` both right after downloading an APK (and when checking cached APKs) and at the start of `installApk()`. Any APK whose `packageName` (`kurei.mello.app`) or signing certificates do not exactly match the currently running signed app is immediately deleted and blocked before Android's package installer is opened.
 - This repository includes the official **Gradle 8.10.2** wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties`) so any reviewer can verify and compile the entire Kotlin/Compose source tree directly via `./gradlew assembleRelease` and run the JVM unit test suite (`app/src/test/`) via `./gradlew testDebugUnitTest` (covering diagnostic log redaction, AR/FR/EN PROGRES screen & 2FA classification, restaurant/date matching, and version comparison).
 - [`docs/AI_READINESS.md`](docs/AI_READINESS.md) is an architecture planning note only — **zero AI models, voice libraries, or LLM dependencies** are bundled or downloaded in the current app.
