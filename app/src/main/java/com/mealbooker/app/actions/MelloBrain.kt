@@ -32,6 +32,7 @@ enum class BrainEvent {
     DAY_ALARM,
     PRE_MIDNIGHT_CHECK,
     TOMORROW_MEALS_SUMMARY,
+    BREAK_ENDED,
     NETWORK_RESTORED,
     MANUAL_BOOK_NOW,
     USER_DISMISSED_REMINDER
@@ -91,8 +92,19 @@ object MelloBrain {
 
         when (event) {
             BrainEvent.BOOT_COMPLETED -> {
-                BookingScheduler.scheduleDailyBooking(appCtx)
+                val bootPrefs = SecurePreferences(appCtx)
+                if (bootPrefs.breakUntilDateIso.isNotBlank() && !bootPrefs.isOnBreak()) {
+                    handleBreakEnded(appCtx, bootPrefs)
+                } else {
+                    BookingScheduler.scheduleDailyBooking(appCtx)
+                }
                 com.mealbooker.app.service.RemoteNotifSyncWorker.ensureScheduled(appCtx)
+                return@withContext
+            }
+
+            BrainEvent.BREAK_ENDED -> {
+                val breakPrefs = SecurePreferences(appCtx)
+                handleBreakEnded(appCtx, breakPrefs)
                 return@withContext
             }
 
@@ -135,6 +147,12 @@ object MelloBrain {
             }
 
             else -> Unit
+        }
+
+        val currentPrefs = SecurePreferences(appCtx)
+        if (currentPrefs.isOnBreak()) {
+            Log.d(TAG, "Ignoring $event while Take a Break is active until ${currentPrefs.breakUntilDateIso}")
+            return@withContext
         }
 
         val snap = captureSnapshotSuspend(appCtx)
@@ -202,6 +220,59 @@ object MelloBrain {
             }
 
             else -> Unit
+        }
+    }
+
+    private suspend fun handleBreakEnded(context: Context, prefs: SecurePreferences) {
+        prefs.clearBreak()
+        BookingScheduler.scheduleDailyBooking(context)
+
+        val lang = prefs.appLanguage
+        val now = Calendar.getInstance()
+        val todayCfg = BookingScheduler.getEffectiveConfigForDate(prefs, now)
+        val eval = BookingAlertEvaluator.evaluate(context)
+
+        if (todayCfg != null) {
+            val workerStart = (now.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, todayCfg.startHour)
+                set(Calendar.MINUTE, todayCfg.startMinute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            if (workerStart.after(now)) {
+                val hhmm = String.format(Locale.US, "%02d:%02d", todayCfg.startHour, todayCfg.startMinute)
+                val body = when (lang) {
+                    "fr" -> "Votre pause est terminée. La réservation automatique du jour démarrera à $hhmm."
+                    "en" -> "Your break has ended. Today's auto-booking will run at $hhmm."
+                    else -> "انتهت فترة الاستراحة! سيبدأ الحجز التلقائي اليوم على الساعة $hhmm."
+                }
+                NotificationHelper.showWelcomeBackNotification(context, lang, body)
+                return
+            }
+        }
+
+        val welcomeBody = when {
+            todayCfg != null -> when (lang) {
+                "fr" -> "Votre pause est terminée et Mello est prêt pour vos prochaines réservations."
+                "en" -> "Your break has ended and Mello is back on duty for your upcoming bookings."
+                else -> "انتهت فترة الاستراحة وعاد ميلو للعمل على حجوزاتك القادمة."
+            }
+            else -> when (lang) {
+                "fr" -> "Votre pause est terminée. Mello attend maintenant votre prochain jour de travail."
+                "en" -> "Your break has ended. Mello is back and waiting for your next scheduled working day."
+                else -> "انتهت فترة الاستراحة. ميلو عاد للعمل وبانتظار يوم العمل القادم."
+            }
+        }
+        NotificationHelper.showWelcomeBackNotification(context, lang, welcomeBody)
+
+        if (eval.shouldNotifyOrAlarm) {
+            NotificationHelper.showBookNowReminder(
+                context = context,
+                lang = lang,
+                isNetworkBack = false,
+                urgentSummary = eval.formatUrgentSummary(lang),
+                urgentDateIsos = eval.urgentDateIsos
+            )
         }
     }
 

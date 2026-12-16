@@ -184,6 +184,13 @@ fun NotificationsScreen(onBack: () -> Unit) {
             )
         }
 
+        // Take a Break (Holiday Pause)
+        com.mealbooker.app.ui.components.TakeABreakCard(
+            prefs = prefs,
+            langCode = prefs.appLanguage,
+            colors = colors
+        )
+
         // Section 1: Core Booking Notifications
         NotificationCardSection(
             title = when (prefs.appLanguage) {

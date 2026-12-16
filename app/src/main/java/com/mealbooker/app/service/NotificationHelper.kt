@@ -660,4 +660,37 @@ object NotificationHelper {
 
         nm.notify(Constants.NOTIFICATION_ID_STATUS + 6, notif)
     }
+
+    fun showWelcomeBackNotification(context: Context, lang: String, detailBody: String) {
+        val prefs = SecurePreferences(context)
+        val channelId = resolveChannelId(context, "booking", "Booking Confirmed", prefs.bookingSoundUri)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val title = when (lang) {
+            "fr" -> "Bon retour ! Mello reprend du service"
+            "en" -> "Welcome back! Mello is back on duty"
+            else -> "أهلاً بعودتك! ميلو عاد للعمل"
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notif_mealbooker)
+            .setLargeIcon(createBadgeBitmap(COLOR_EMERALD_BG, COLOR_EMERALD, "☀️"))
+            .setColor(COLOR_EMERALD)
+            .setContentTitle(title)
+            .setContentText(detailBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detailBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(mainActivityPendingIntent(context))
+            .setAutoCancel(true)
+
+        if (!prefs.soundNotificationEnabled) {
+            builder.setSilent(true)
+        } else {
+            val soundUri = prefs.bookingSoundUri
+            val effectiveSound = if (soundUri.isNotBlank()) Uri.parse(soundUri) else defaultAppSoundUri(context, "booking", false)
+            if (effectiveSound != null) builder.setSound(effectiveSound)
+        }
+
+        nm.notify(Constants.NOTIFICATION_ID_STATUS + 7, builder.build())
+    }
 }

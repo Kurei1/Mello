@@ -450,11 +450,61 @@ fun AgendaScreen(
 
         // 3b. Big, unmistakable Next Auto-Book status banner (between Book Now and Manage Scheduler)
         val appLang = prefs.appLanguage
+        val observedBreakUntil by prefs.observeBreakUntilDateIso().collectAsState()
+        val breakUntilIso = observedBreakUntil ?: prefs.breakUntilDateIso
+        val breakActive = SecurePreferences.isBreakActiveOnDate(breakUntilIso)
         val nextAutoBook = BookingScheduler.getNextScheduledAutoBook(prefs)
         val nextDayName = nextAutoBook?.let { (dow, _, _) -> localizedDayName(dow, appLang) }
         val nextTimeStr = nextAutoBook?.let { (_, h, m) -> String.format(Locale.US, "%02d:%02d", h, m) }
 
-        if (nextAutoBook != null && nextDayName != null && nextTimeStr != null) {
+        if (breakActive) {
+            val breakDateFormatted = com.mealbooker.app.ui.components.formatBreakDateLocalized(breakUntilIso, appLang)
+            val daysLeft = SecurePreferences.daysUntilBreakEnds(breakUntilIso)
+            val breakTitle = when (appLang) {
+                "ar" -> "في استراحة حتى $breakDateFormatted"
+                "fr" -> "En pause jusqu'au $breakDateFormatted"
+                else -> "On a Break until $breakDateFormatted"
+            }
+            val breakSub = when (appLang) {
+                "ar" -> "متبقي $daysLeft يوم • الحجز التلقائي والإشعارات متوقفة"
+                "fr" -> "$daysLeft jour(s) restant(s) • Réservations et alertes en pause"
+                else -> "$daysLeft day(s) left • Auto-booking & notifications paused"
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.14f))
+                    .border(BorderStroke(1.5.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)), RoundedCornerShape(14.dp))
+                    .clickable { onNavigateScheduler() }
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.EventAvailable,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = breakTitle,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp,
+                            color = colors.onSurface,
+                            lineHeight = 21.sp
+                        )
+                    }
+                    Text(
+                        text = breakSub,
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFF59E0B),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        } else if (nextAutoBook != null && nextDayName != null && nextTimeStr != null) {
             val headline = when (appLang) {
                 "ar" -> "الحجز التلقائي القادم: $nextDayName على $nextTimeStr"
                 "fr" -> "Prochaine réservation auto : $nextDayName à $nextTimeStr"

@@ -19,6 +19,7 @@ object BookingScheduler {
     private const val REQUEST_CODE_SMART_RECHECK = 2007
     private const val REQUEST_CODE_PRE_MIDNIGHT = 2008
     private const val REQUEST_CODE_TOMORROW_SUMMARY = 2009
+    private const val REQUEST_CODE_BREAK_END = 2010
     const val ACTION_SCHEDULED_BOOKING = "com.mealbooker.app.ACTION_SCHEDULED_BOOKING"
     const val ACTION_RETRY_BEFORE_MIDNIGHT = "com.mealbooker.app.ACTION_RETRY_BEFORE_MIDNIGHT"
     const val ACTION_REMINDER_REPEAT = "com.mealbooker.app.ACTION_REMINDER_REPEAT"
@@ -31,6 +32,7 @@ object BookingScheduler {
     const val ACTION_SMART_RECHECK = "com.mealbooker.app.ACTION_SMART_RECHECK"
     const val ACTION_PRE_MIDNIGHT_CHECK = "com.mealbooker.app.ACTION_PRE_MIDNIGHT_CHECK"
     const val ACTION_TOMORROW_MEALS_SUMMARY = "com.mealbooker.app.ACTION_TOMORROW_MEALS_SUMMARY"
+    const val ACTION_BREAK_ENDED = "com.mealbooker.app.ACTION_BREAK_ENDED"
     const val EXTRA_URGENT_DATES = "extra_urgent_dates"
 
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -78,6 +80,7 @@ object BookingScheduler {
      * or null if NO scheduler day is enabled at all.
      */
     fun getNextScheduledAutoBook(prefs: SecurePreferences): Triple<Int, Int, Int>? {
+        if (prefs.isOnBreak()) return null
         val now = Calendar.getInstance()
         for (offset in 0..7) {
             val dayCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
@@ -97,6 +100,11 @@ object BookingScheduler {
 
     fun scheduleDailyBooking(context: Context) {
         val prefs = SecurePreferences(context)
+        if (prefs.isOnBreak()) {
+            cancelAllAlarms(context)
+            scheduleBreakEndAlarm(context, prefs)
+            return
+        }
         val now = Calendar.getInstance()
         var nextTriggerMillis: Long? = null
 
@@ -302,6 +310,85 @@ object BookingScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
+    }
+
+    fun cancelAllAlarms(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val allActions = listOf(
+            REQUEST_CODE_ALARM to ACTION_SCHEDULED_BOOKING,
+            REQUEST_CODE_RETRY to ACTION_RETRY_BEFORE_MIDNIGHT,
+            REQUEST_CODE_REMINDER to ACTION_REMINDER_REPEAT,
+            REQUEST_CODE_REMINDER_START to ACTION_REMINDER_START,
+            REQUEST_CODE_DAY_ALARM to ACTION_DAY_ALARM,
+            REQUEST_CODE_PRE_BOOKING to ACTION_PRE_BOOKING_WARNING,
+            REQUEST_CODE_SMART_RECHECK to ACTION_SMART_RECHECK,
+            REQUEST_CODE_PRE_MIDNIGHT to ACTION_PRE_MIDNIGHT_CHECK,
+            REQUEST_CODE_TOMORROW_SUMMARY to ACTION_TOMORROW_MEALS_SUMMARY,
+            REQUEST_CODE_BREAK_END to ACTION_BREAK_ENDED
+        )
+        for ((code, act) in allActions) {
+            val intent = Intent(context, BookingAlarmReceiver::class.java).apply { action = act }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                code,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pi)
+        }
+        cancelDailyBooking(context)
+        runCatching {
+            androidx.work.WorkManager.getInstance(context)
+                .cancelUniqueWork("mealbooker_network_retry_todo")
+        }
+        com.mealbooker.app.actions.MelloBrain.cancelPendingAlertNotifications(context)
+    }
+
+    fun startBreak(context: Context, returnDateIso: String) {
+        val prefs = SecurePreferences(context)
+        if (!SecurePreferences.isBreakActiveOnDate(returnDateIso)) return
+        prefs.breakUntilDateIso = returnDateIso
+        com.mealbooker.app.actions.BookingPlanner.clearPendingTodo(context)
+        cancelAllAlarms(context)
+        scheduleBreakEndAlarm(context, prefs)
+    }
+
+    fun endBreakEarly(context: Context) {
+        val prefs = SecurePreferences(context)
+        prefs.clearBreak()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, BookingAlarmReceiver::class.java).apply { action = ACTION_BREAK_ENDED }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE_BREAK_END,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pi)
+        scheduleDailyBooking(context)
+    }
+
+    private fun scheduleBreakEndAlarm(context: Context, prefs: SecurePreferences) {
+        val raw = prefs.breakUntilDateIso
+        val returnLocal = runCatching { java.time.LocalDate.parse(raw) }.getOrNull() ?: return
+        val returnCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, returnLocal.year)
+            set(Calendar.MONTH, returnLocal.monthValue - 1)
+            set(Calendar.DAY_OF_MONTH, returnLocal.dayOfMonth)
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val workerCfg = getEffectiveConfigForDate(prefs, returnCal)
+        if (workerCfg != null) {
+            val workerStartMins = workerCfg.startHour * 60 + workerCfg.startMinute
+            val targetMins = minOf(8 * 60, (workerStartMins - 10).coerceAtLeast(5))
+            returnCal.set(Calendar.HOUR_OF_DAY, targetMins / 60)
+            returnCal.set(Calendar.MINUTE, targetMins % 60)
+        }
+        val triggerAt = maxOf(returnCal.timeInMillis, System.currentTimeMillis() + 5_000L)
+        scheduleExactBroadcast(context, REQUEST_CODE_BREAK_END, ACTION_BREAK_ENDED, triggerAt)
     }
 
     /**

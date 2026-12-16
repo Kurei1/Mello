@@ -30,6 +30,7 @@ class BookingAlarmReceiver : BroadcastReceiver() {
             BookingScheduler.ACTION_BOOK_NOW -> BrainEvent.MANUAL_BOOK_NOW
             BookingScheduler.ACTION_SMART_RECHECK -> BrainEvent.SMART_RECHECK
             BookingScheduler.ACTION_TOMORROW_MEALS_SUMMARY -> BrainEvent.TOMORROW_MEALS_SUMMARY
+            BookingScheduler.ACTION_BREAK_ENDED -> BrainEvent.BREAK_ENDED
             BookingScheduler.ACTION_PRE_MIDNIGHT_CHECK -> BrainEvent.PRE_MIDNIGHT_CHECK
             BookingScheduler.ACTION_REMINDER_START -> BrainEvent.REMINDER_START
             BookingScheduler.ACTION_REMINDER_REPEAT -> BrainEvent.REMINDER_REPEAT

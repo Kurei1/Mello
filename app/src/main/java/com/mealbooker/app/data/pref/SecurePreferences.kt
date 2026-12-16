@@ -23,6 +23,9 @@ class SecurePreferences(context: Context) {
         private const val LEGACY_FALLBACK_PREFS_NAME = "meal_booker_prefs_fallback"
         private const val KEY_MIGRATED_V1 = "migrated_non_creds_v1"
         private const val KEY_LEGACY_WIPED = "legacy_fallback_wiped_v1"
+        private const val KEY_BREAK_UNTIL_DATE = "break_until_date_iso"
+
+        private val _breakUntilDateFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         private const val KEY_SUPA_ACCESS_TOKEN = "supa_access_token"
         private const val KEY_SUPA_REFRESH_TOKEN = "supa_refresh_token"
         private const val KEY_SUPA_USER_ID = "supa_user_id"
@@ -207,6 +210,43 @@ class SecurePreferences(context: Context) {
             if (!config.enabled) return false
             val targetCal = nextBookableDateForDayOfWeek(dayOfWeek, today)
             return isAlternateActiveForWeek(config, targetCal)
+        }
+
+        fun addDaysIso(days: Int, today: Calendar = Calendar.getInstance()): String {
+            val todayDate = LocalDate.of(
+                today.get(Calendar.YEAR),
+                today.get(Calendar.MONTH) + 1,
+                today.get(Calendar.DAY_OF_MONTH)
+            )
+            return todayDate.plusDays(days.toLong()).toString()
+        }
+
+        fun isBreakActiveOnDate(
+            breakUntilDateIso: String,
+            today: Calendar = Calendar.getInstance()
+        ): Boolean {
+            if (breakUntilDateIso.isBlank()) return false
+            val returnDate = runCatching { LocalDate.parse(breakUntilDateIso.trim()) }.getOrNull() ?: return false
+            val todayDate = LocalDate.of(
+                today.get(Calendar.YEAR),
+                today.get(Calendar.MONTH) + 1,
+                today.get(Calendar.DAY_OF_MONTH)
+            )
+            return todayDate.isBefore(returnDate)
+        }
+
+        fun daysUntilBreakEnds(
+            breakUntilDateIso: String,
+            today: Calendar = Calendar.getInstance()
+        ): Int {
+            if (breakUntilDateIso.isBlank()) return 0
+            val returnDate = runCatching { LocalDate.parse(breakUntilDateIso.trim()) }.getOrNull() ?: return 0
+            val todayDate = LocalDate.of(
+                today.get(Calendar.YEAR),
+                today.get(Calendar.MONTH) + 1,
+                today.get(Calendar.DAY_OF_MONTH)
+            )
+            return java.time.temporal.ChronoUnit.DAYS.between(todayDate, returnDate).toInt().coerceAtLeast(0)
         }
     }
 
@@ -760,6 +800,31 @@ class SecurePreferences(context: Context) {
             return alt.alternateRestaurant
         }
         return primaryRestaurant
+    }
+
+    // --- TAKE A BREAK / HOLIDAY PAUSE ---
+    var breakUntilDateIso: String
+        get() = plainPrefs.getString(KEY_BREAK_UNTIL_DATE, "").orEmpty().also {
+            if (_breakUntilDateFlow.value == null) _breakUntilDateFlow.value = it
+        }
+        set(value) {
+            val trimmed = value.trim()
+            plainPrefs.edit().putString(KEY_BREAK_UNTIL_DATE, trimmed).apply()
+            _breakUntilDateFlow.value = trimmed
+        }
+
+    fun observeBreakUntilDateIso(): kotlinx.coroutines.flow.StateFlow<String?> {
+        if (_breakUntilDateFlow.value == null) {
+            _breakUntilDateFlow.value = breakUntilDateIso
+        }
+        return _breakUntilDateFlow
+    }
+
+    fun isOnBreak(today: Calendar = Calendar.getInstance()): Boolean =
+        isBreakActiveOnDate(breakUntilDateIso, today)
+
+    fun clearBreak() {
+        breakUntilDateIso = ""
     }
 
     // --- MOST-USED RESTAURANT RANKING (GLOBAL ACROSS ALL PICKERS) ---

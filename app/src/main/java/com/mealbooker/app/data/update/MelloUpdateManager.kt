@@ -155,13 +155,7 @@ object MelloUpdateManager {
         return clean.contains("beta") || Regex("""\d+b\d*$""").containsMatchIn(clean)
     }
 
-    fun shouldShowBetaWelcome(context: Context): Boolean {
-        val currentVersion = normalizeVersion(getInstalledVersion(context))
-        if (!isBetaVersion(currentVersion)) return false
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val lastSeenBeta = normalizeVersion(prefs.getString(KEY_LAST_SEEN_BETA_VERSION, "") ?: "")
-        return lastSeenBeta != currentVersion
-    }
+    fun shouldShowBetaWelcome(context: Context): Boolean = false
 
     fun markBetaWelcomeSeen(context: Context) {
         val currentVersion = normalizeVersion(getInstalledVersion(context))

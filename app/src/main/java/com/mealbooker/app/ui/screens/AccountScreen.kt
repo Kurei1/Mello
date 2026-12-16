@@ -492,6 +492,11 @@ fun AccountScreen(
                     colors = colors,
                     onClick = { onPageChange(SettingsPage.Scheduler) }
                 )
+                com.mealbooker.app.ui.components.TakeABreakCard(
+                    prefs = prefs,
+                    langCode = currentLangCode,
+                    colors = colors
+                )
                 SettingsMenuRow(
                     icon = Icons.Default.AdminPanelSettings,
                     iconTint = BlueLight,
@@ -1161,6 +1166,13 @@ fun AccountScreen(
                         )
                     }
                 }
+
+                // 1b. Take a Break (Holiday Pause) directly below Terminate Auto Assistant
+                com.mealbooker.app.ui.components.TakeABreakCard(
+                    prefs = prefs,
+                    langCode = currentLangCode,
+                    colors = colors
+                )
 
                 val schedHowToNote = when (currentLangCode) {
                     "ar" -> "اختر أيام الأسبوع التي تريد الحجز التلقائي فيها، واضبط الأوقات والمحاولات كما يناسبك، ودع ميلو يتكفل بالباقي."
